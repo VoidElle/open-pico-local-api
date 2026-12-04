@@ -8,6 +8,7 @@ from open_pico_local_api.models.command_response_model import CommandResponseMod
 from open_pico_local_api.models.pico_device_model import PicoDeviceModel
 from open_pico_local_api.models.sensor_readings_model import SensorReadingsModel
 from open_pico_local_api.models.operating_parameters_model import OperatingParametersModel
+from open_pico_local_api.models.parameter_arrays_model import ParameterArraysModel
 
 
 # Minimal realistic device payload
@@ -200,6 +201,50 @@ class TestSensorReadingsModel(unittest.TestCase):
     def test_has_air_quality_true_when_tvoc_nonzero(self):
         m = self._make(tvoc=10)
         self.assertTrue(m.has_air_quality)
+
+
+class TestParameterArraysModel(unittest.TestCase):
+
+    @staticmethod
+    def _make(ambient):
+        return ParameterArraysModel(
+            realtime=[], minmax=[], ambient=ambient, external=[1600, 4000, 100, 65000, 0],
+            errors=[], manual=[],
+        )
+
+    def test_room_values(self):
+        # Packet from a PICO PRO PLUS, fw 1.0.12
+        m = self._make([1913, 5039, 374, 92324, 70975])
+        self.assertEqual(m.room_temperature, 19.1)
+        self.assertEqual(m.room_humidity, 50.4)
+        self.assertEqual(m.room_co2, 923)
+
+    def test_room_values_not_available(self):
+        for ambient in ([-999, -999, -999, -999, -999], [0, 0, 0, 0, 0], [], None):
+            with self.subTest(ambient=ambient):
+                m = self._make(ambient)
+                self.assertIsNone(m.room_temperature)
+                self.assertIsNone(m.room_humidity)
+                self.assertIsNone(m.room_co2)
+
+    def test_room_values_short_array(self):
+        m = self._make([1913])
+        self.assertEqual(m.room_temperature, 19.1)
+        self.assertIsNone(m.room_humidity)
+        self.assertIsNone(m.room_co2)
+
+    def test_room_co2_valid_range(self):
+        cases = [(30000, 300), (300000, 3000), (29999, None), (300001, None)]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(self._make([2226, 4498, 0, raw, 0]).room_co2, expected)
+
+    def test_from_dict_reads_par_amb(self):
+        payload = dict(_FULL_PAYLOAD, par_amb=[2226, 4498, 0, 0, 0])
+        params = PicoDeviceModel.from_dict(payload).parameters
+        self.assertEqual(params.room_temperature, 22.3)
+        self.assertEqual(params.room_humidity, 45.0)
+        self.assertIsNone(params.room_co2)
 
 
 class TestOperatingParametersModel(unittest.TestCase):

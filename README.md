@@ -377,6 +377,12 @@ print(f"CO2: {status.sensors.eco2} ppm")
 print(f"TVOC: {status.sensors.tvoc} ppb")
 print(f"Air Quality: {status.sensors.air_quality}")
 
+# Room readings from par_amb (None when not available). Steadier than the live
+# values above, which swing with the airflow in the alternating modes
+print(f"Room Temperature: {status.parameters.room_temperature}°C")
+print(f"Room Humidity: {status.parameters.room_humidity}%")
+print(f"Room CO2: {status.parameters.room_co2} ppm")  # only in the CO2 modes
+
 # System Info
 print(f"Uptime: {status.system.uptime_days:.1f} days")
 print(f"Memory Free: {status.system.memory_free_kb:.1f} KB")
@@ -927,7 +933,7 @@ Runs the full unit test suite with verbose output.
 
 ## 🧪 Testing
 
-The library ships with a full unit test suite (102 tests) covering all modules.
+The library ships with a full unit test suite (107 tests) covering all modules.
 
 ### Run locally
 
