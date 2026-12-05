@@ -137,7 +137,7 @@ Confirmed in the field: the PICO always replies to UDP 40069, whatever the sourc
 
 ## 17. Raw fields without semantics — low
 
-- **Sensors:** `par_amb`/`par_ext` passed through as lists. App: `[1]` humidity /100, `[2]` quality index (thresholds 200/400), `[3]` CO2 /100, valid only in the raw range 30000..300000, `-999` = not available.
+- **Sensors:** `par_amb`/`par_ext` passed through as lists. `par_amb` is also parsed by `ParameterArraysModel.room_temperature`, `room_humidity` and `room_co2`, with the app's rules; `par_ext` and index `[2]` stay raw. App: `[1]` humidity /100, `[2]` quality index (thresholds 200/400), `[3]` CO2 /100, valid only in the raw range 30000..300000, `-999` = not available.
 - **Temperatures:** `AMB_tmpr`/`EXT_tmpr` not parsed.
 - **Other fields:** `m_crono` (1 = on, **2 = off**: a consumer treating it as a boolean gets it wrong), `vr` (1 hides modes 6..11, 3 enables time slots and date), `timezone` (string; `"null"` treated as null, missing key = `""`, `Pico.java:67-71`), `week` (0 = Monday) are not documented.
 

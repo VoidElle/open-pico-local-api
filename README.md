@@ -377,6 +377,11 @@ print(f"CO2: {status.sensors.eco2} ppm")
 print(f"TVOC: {status.sensors.tvoc} ppb")
 print(f"Air Quality: {status.sensors.air_quality}")
 
+# Room values from par_amb (None when not available)
+print(f"Room Temperature: {status.parameters.room_temperature}°C")
+print(f"Room Humidity: {status.parameters.room_humidity}%")
+print(f"Room CO2: {status.parameters.room_co2} ppm")
+
 # System Info
 print(f"Uptime: {status.system.uptime_days:.1f} days")
 print(f"Memory Free: {status.system.memory_free_kb:.1f} KB")
@@ -671,7 +676,19 @@ params = status.parameters
 print(f"Has Errors: {params.has_errors}")
 print(f"Active Errors: {params.active_errors}")
 print(f"Realtime Params: {params.realtime}")
+
+# Room values parsed from par_amb (None when not available)
+print(f"Room Temperature: {params.room_temperature}°C")
+print(f"Room Humidity: {params.room_humidity}%")
+print(f"Room CO2: {params.room_co2} ppm")
 ```
+
+Room values:
+
+- The device refreshes `par_amb` while it extracts room air and holds it while it supplies outdoor air. In the alternating modes the live `sensors.temperature` / `sensors.humidity` swing between room air and incoming air at every airflow reversal; the room values do not.
+- Each property is `None` when the device sends no value (`-999`, a missing array, or a field left at `0`). Fall back to the live readings in that case. This is normal right after a reboot. In Comfort Winter it is the usual state: `par_amb` holds a value for under a minute about once an hour.
+- `room_co2` follows the official app: valid only when the raw value is between 30000 and 300000 (300 to 3000 ppm), otherwise `None`. `sensors.air_quality` (`v_AirQ`) is not CO2 in ppm.
+- `par_ext` is not parsed: it is measured on air that has already crossed the heat exchanger, so it is not outdoor air.
 
 ### **CommandResponseModel**
 
@@ -927,7 +944,7 @@ Runs the full unit test suite with verbose output.
 
 ## 🧪 Testing
 
-The library ships with a full unit test suite (102 tests) covering all modules.
+The library ships with a full unit test suite (111 tests) covering all modules.
 
 ### Run locally
 
@@ -951,13 +968,13 @@ Tests run automatically on every push and pull request via GitHub Actions, acros
 |--------|------:|
 | `exceptions/` | 10 |
 | `enums/` | 8 |
-| `models/` | 34 |
+| `models/` | 43 |
 | `shared_transport_manager.py` | 20 |
 | `pico_auto_discovery.py` | 12 |
 | `utils/auto_reconnect.py` | 6 |
 | `cloud/` | 5 |
 | `examples/cloud/` | 7 |
-| **Total** | **102** |
+| **Total** | **111** |
 
 ---
 
