@@ -8,6 +8,7 @@ from open_pico_local_api.models.command_response_model import CommandResponseMod
 from open_pico_local_api.models.pico_device_model import PicoDeviceModel
 from open_pico_local_api.models.sensor_readings_model import SensorReadingsModel
 from open_pico_local_api.models.operating_parameters_model import OperatingParametersModel
+from open_pico_local_api.models.parameter_arrays_model import ParameterArraysModel
 
 
 # Minimal realistic device payload
@@ -248,6 +249,74 @@ class TestOperatingParametersModel(unittest.TestCase):
     def test_led_state_off(self):
         m = self._make(led_on_off=1, led_on_off_short=2)
         self.assertFalse(m.is_led_state_on)
+
+
+class TestParameterArraysModelRoomValues(unittest.TestCase):
+
+    # par_amb of a PICO PRO PLUS (modello 9, fw 1.0.12) with a CO2 reading
+    _AMBIENT = [1913, 5039, 374, 92324, 70975]
+
+    @staticmethod
+    def _make(ambient):
+        return ParameterArraysModel(
+            realtime=[], minmax=[], ambient=ambient,
+            external=[1600, 4000, 100, 65000, 0], errors=[], manual=[],
+        )
+
+    def test_room_values(self):
+        m = self._make(self._AMBIENT)
+        self.assertEqual(m.room_temperature, 19.1)
+        self.assertEqual(m.room_humidity, 50.4)
+        self.assertEqual(m.room_co2, 923)
+        self.assertIsInstance(m.room_co2, int)
+
+    def test_not_available(self):
+        m = self._make([-999, -999, -999, -999, -999])
+        self.assertIsNone(m.room_temperature)
+        self.assertIsNone(m.room_humidity)
+        self.assertIsNone(m.room_co2)
+
+    def test_missing_array(self):
+        for ambient in ([], None):
+            with self.subTest(ambient=ambient):
+                m = self._make(ambient)
+                self.assertIsNone(m.room_temperature)
+                self.assertIsNone(m.room_humidity)
+                self.assertIsNone(m.room_co2)
+
+    def test_short_array(self):
+        m = self._make([1913, 5039])
+        self.assertEqual(m.room_temperature, 19.1)
+        self.assertEqual(m.room_humidity, 50.4)
+        self.assertIsNone(m.room_co2)
+
+    def test_unfilled_array_is_not_zero_degrees(self):
+        m = self._make([0, 0, 0, 0, 0])
+        self.assertIsNone(m.room_temperature)
+        self.assertIsNone(m.room_humidity)
+        self.assertIsNone(m.room_co2)
+
+    def test_zero_degrees_with_humidity_is_a_reading(self):
+        m = self._make([0, 6500, 0, 0, 0])
+        self.assertEqual(m.room_temperature, 0.0)
+        self.assertEqual(m.room_humidity, 65.0)
+
+    def test_negative_temperature(self):
+        self.assertEqual(self._make([-250, 7000, 0, 0, 0]).room_temperature, -2.5)
+
+    def test_co2_valid_range(self):
+        cases = [(30000, 300), (300000, 3000), (29999, None), (300001, None), (0, None), (-999, None)]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(self._make([1913, 5039, 0, raw, 0]).room_co2, expected)
+
+    def test_from_dict(self):
+        payload = {**_FULL_PAYLOAD, "par_amb": self._AMBIENT, "v_tmpr": 15.1, "v_umd": 42.5, "v_AirQ": 2}
+        model = PicoDeviceModel.from_dict(payload)
+        self.assertEqual(model.parameters.room_temperature, 19.1)
+        self.assertEqual(model.parameters.room_humidity, 50.4)
+        self.assertEqual(model.parameters.room_co2, 923)
+        self.assertIsNone(PicoDeviceModel.from_dict(_FULL_PAYLOAD).parameters.room_temperature)
 
 
 if __name__ == "__main__":

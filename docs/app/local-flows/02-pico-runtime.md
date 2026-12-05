@@ -309,7 +309,7 @@ Error icon visible if any element != 0. `man`: icon visible if any element == 1,
 
 ### 3.3 Air quality `par_amb` / `par_ext`
 
-Integer array, index read: `[1]` humidity (`/100` => "% RH"), `[2]` quality index (arrow: `>400` => arrow 3, `>200` => 2, otherwise 1), `[3]` CO2 (`/100` => PPM; valid only if raw 30000..300000, otherwise refresh icon); `-999` = not available (`PA:441-526`). `[0]` unused (inferred). Display depends on the mode (`showQualAria`, `PA:392-410`): 1=indoor, 2=outdoor, 3=alternating every 5000 ms (`runnableAQI`, `PA:171-183`, when alternating `lyHum` is hidden).
+Integer array, index read: `[1]` humidity (`/100` => "% RH"), `[2]` quality index (arrow: `>400` => arrow 3, `>200` => 2, otherwise 1), `[3]` CO2 (`/100` => PPM; valid only if raw 30000..300000, otherwise refresh icon); `-999` = not available (`PA:441-526`). `[0]` is not read by the app. On a PICO PRO PLUS (`modello` 9, `vr` 2, fw 1.0.12) it is the room temperature x100 and tracks `AMB_tmpr` (observed). The device refreshes `par_amb` while it extracts room air (`fan_dir` 2, the packet carries `AMB_tmpr`) and holds it while it supplies outdoor air (`fan_dir` 1, the packet carries `EXT_tmpr`); `par_ext` does the opposite, so it is measured on air that has already crossed the heat exchanger (observed). Every index is `-999` after a reboot, until the first extraction phase, and in Comfort Winter, except for under a minute about once an hour (observed). The library exposes `ParameterArraysModel.room_temperature`, `room_humidity` and `room_co2`. Display depends on the mode (`showQualAria`, `PA:392-410`): 1=indoor, 2=outdoor, 3=alternating every 5000 ms (`runnableAQI`, `PA:171-183`, when alternating `lyHum` is hidden).
 
 ## 4. Runtime commands `upd_pico`
 
@@ -572,5 +572,5 @@ Open questions (not resolvable from decompilation alone):
 - Whether the response to `upd_pico`/`set_fasce` is always `{res:1,...}` with the same `idp`, or whether some commands reply directly with the full `stato_sync` (the Python library describes the post-command `stato_sync` in `../../command-flow.md`; the app does not handle it because a state with `idp` = command ends up in `lastCmdResp`, not in `receiveStato`).
 - Actual range of `spd_rich`/`spd_row` (0..100 assumed from the SeekBar) and meaning of `speed` (1..3) in the state.
 - Actual granularity accepted by the device for slot times (arbitrary minutes from midnight vs multiples of 15).
-- Index `[0]` and `[2]` of `par_amb`/`par_ext`: `[2]` is translated into arrows (trend/AQI), unit unknown.
+- Index `[2]` of `par_amb`/`par_ext`: translated into arrows (trend/AQI), unit unknown. Whether `[0]` is the temperature on models other than the PICO PRO PLUS.
 - Whether the device in LAN mode (STA, not AP) answers the same commands: the app never uses a LAN IP for PICO (always 192.168.4.1); the boundary with the cloud/MQTT goes through `frm="mqtt"`.
