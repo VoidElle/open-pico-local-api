@@ -51,7 +51,8 @@ class ParameterArraysModel:
 
         The device refreshes par_amb while it extracts room air and holds it
         while it supplies outdoor air. Unlike v_tmpr, it does not swing with
-        the airflow in the alternating modes.
+        the airflow in the alternating modes. The value is the last extraction
+        reading, not a live one.
         """
         raw = self._ambient_raw(_AMB_TEMPERATURE)
         # 0 with no humidity next to it is an array the device did not fill, not 0 °C.
@@ -61,7 +62,10 @@ class ParameterArraysModel:
 
     @property
     def room_humidity(self) -> Optional[float]:
-        """Room relative humidity in % (par_amb[1] / 100), or None when not available."""
+        """Room relative humidity in % (par_amb[1] / 100), or None when not available.
+
+        The value is the last extraction reading, not a live one.
+        """
         raw = self._ambient_raw(_AMB_HUMIDITY)
         # 0 % is never a real reading: the device did not fill the field.
         if not raw:

@@ -687,6 +687,7 @@ Room values:
 
 - The device refreshes `par_amb` while it extracts room air and holds it while it supplies outdoor air. In the alternating modes the live `sensors.temperature` / `sensors.humidity` swing between room air and incoming air at every airflow reversal; the room values do not.
 - Each property is `None` when the device sends no value (`-999`, a missing array, or a field left at `0`). Fall back to the live readings in that case. This is normal right after a reboot. In Comfort Winter it is the usual state: `par_amb` holds a value for under a minute about once an hour.
+- The room values are the last extraction readings, not live ones: the library cannot tell how old they are.
 - `room_co2` follows the official app: valid only when the raw value is between 30000 and 300000 (300 to 3000 ppm), otherwise `None`. `sensors.air_quality` (`v_AirQ`) is not CO2 in ppm.
 - `par_ext` is not parsed: it is measured on air that has already crossed the heat exchanger, so it is not outdoor air.
 
