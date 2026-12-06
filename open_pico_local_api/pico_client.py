@@ -172,6 +172,21 @@ class PicoClient:
         except Exception as e:
             raise PicoDeviceError(f"Failed to parse device status: {e}")
 
+    async def get_serial(self, retry: bool = True) -> str:
+        """Get the device serial number (`ser` of `pico_info`; `stato_sync` does not carry it)."""
+        if not self._connected:
+            raise PicoConnectionError("Not connected to device")
+
+        # Same shape as the app (CheckLedPICOActivity): pico_info is sent without a PIN.
+        response = await self._execute_command_with_retry({"cmd": "pico_info", "frm": "app"}, retry)
+        if not response:
+            raise PicoTimeoutError("Failed to get device info")
+
+        serial = response.get("ser")
+        if not serial:
+            raise PicoDeviceError(f"pico_info reply has no serial: {response}")
+        return str(serial).upper()
+
     async def turn_on(self, retry: bool = True) -> CommandResponseModel:
         """Turn the device on"""
         return await self._set_on_off(True, retry)

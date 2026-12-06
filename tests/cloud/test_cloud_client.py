@@ -101,6 +101,11 @@ class CloudClientTest(unittest.IsolatedAsyncioTestCase):
             await c.turn_on()
         self.assertEqual(self.sent[0]["Serial"], "SER2")
 
+    async def test_get_serial_needs_no_request(self):
+        async with self.client() as c:
+            self.assertEqual(await c.get_serial(), "SER1")
+        self.assertEqual(self.sent, [])
+
     async def test_bad_password(self):
         with self.assertRaises(PicoAuthError):
             await self.client(password="nope").connect()

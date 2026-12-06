@@ -523,6 +523,17 @@ if status.device_info.needs_clean_filters_maintenance:
 
 Reads the current `man` array first, then sends `man_reset` with only index 0 (filter) set, and only if that flag is active. Raises `PicoDeviceError` if the device reports no maintenance data.
 
+### Serial Number
+
+`stato_sync` does not carry the serial number. `get_serial()` sends `pico_info` (without the PIN, like the official app) and returns its `ser` field, upper-cased.
+```python
+serial = await device.get_serial()
+```
+
+Raises `PicoTimeoutError` if the device does not answer, and `PicoDeviceError` if the reply has no serial. The serial never changes, so read it once instead of polling it.
+
+> The device AP password is derived from the serial (`TS_<serial>`). Treat the serial as sensitive when you log or share it.
+
 ---
 
 ## 🔢 IDP Management
@@ -784,6 +795,7 @@ pico.use_device("SER456", "5678")     # point the same session at another device
 Differences vs local:
 - Commands return only a cloud ack; the device applies them asynchronously. Poll `get_status()` to see the result.
 - `bruteforce_idp` raises `NotSupportedError` (no IDP negotiation).
+- `get_serial()` returns the configured `serial` without any request.
 - The session lasts about 1 h; the client logs in again after 55 min or on HTTP 401.
 - Rejected credentials raise `PicoAuthError`.
 - The Tecnosystemi backend allows one session per account at a time. While the client is logged in, the official app shows an alert and stops working.
