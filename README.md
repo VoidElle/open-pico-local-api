@@ -475,6 +475,16 @@ await device.set_night_mode(True, force=True)
 
 > 🔥 **WARNING:** Using `force=True` bypasses mode compatibility checks and may cause the device to behave unexpectedly or reset its state. Use with caution and only when you understand the implications.
 
+### PIN Check
+
+`get_status()` works with any PIN: the device answers a status read whatever PIN it gets. Commands need the right one, and a command with a wrong PIN is refused without an error. Use `check_pin()` to validate a PIN, for example when the user first enters it.
+```python
+if not await device.check_pin():
+    print("Wrong PIN: commands will be ignored")
+```
+
+Returns `True` when the device accepts the PIN and `False` when it refuses it (wrong PIN, or no PIN). No reply raises `PicoTimeoutError`; an unexpected reply raises `PicoDeviceError`, so a network problem is not reported as a wrong PIN. It sends the app's `check_pin` command, which changes nothing on the device. `PicoCloudClient.check_pin()` does a status read instead, because the backend checks the PIN on every call.
+
 ### LED Control
 
 Controls device indicator lights.
@@ -957,7 +967,7 @@ Runs the full unit test suite with verbose output.
 
 ## 🧪 Testing
 
-The library ships with a full unit test suite (111 tests) covering all modules.
+The library ships with a full unit test suite (125 tests) covering all modules.
 
 ### Run locally
 
@@ -982,12 +992,13 @@ Tests run automatically on every push and pull request via GitHub Actions, acros
 | `exceptions/` | 10 |
 | `enums/` | 8 |
 | `models/` | 43 |
+| `pico_client.py` | 12 |
 | `shared_transport_manager.py` | 20 |
 | `pico_auto_discovery.py` | 12 |
 | `utils/auto_reconnect.py` | 6 |
-| `cloud/` | 5 |
+| `cloud/` | 7 |
 | `examples/cloud/` | 7 |
-| **Total** | **111** |
+| **Total** | **125** |
 
 ---
 

@@ -115,6 +115,13 @@ class CloudClientTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(PicoDeviceError):
                 await c.get_status(retry=False)
 
+    async def test_check_pin(self):
+        async with self.client() as c:
+            self.assertIs(await c.check_pin(), True)
+        async with self.client(pin="0000") as c:
+            self.assertIs(await c.check_pin(retry=False), False)
+        self.assertEqual(self.sent, [])  # a status read is the check: no command is sent
+
 
 class CryptoTest(unittest.TestCase):
     def test_roundtrip_and_token(self):

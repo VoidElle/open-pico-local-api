@@ -86,6 +86,7 @@ sequenceDiagram
 
 `checkPin` details (`PA:1606-1651`):
 - payload: `{"cmd":"check_pin","frm":"app","idp":N,"pin":"<pin>"}` (constant `Protocols.CMD_CHECK_PIN`, `Commands/Protocols.java:5`).
+- replies seen on a PICO PRO PLUS (`modello` 9, fw 1.0.12) in LAN mode (observed): `res` 1 = right PIN, 2 = wrong PIN, 7 = no `pin` field. `upd_pico` gives the same 2 and 7 and changes nothing. `stato_sync` and `pico_info` are answered in full whatever the PIN, even without one.
 - if `sendCMD` returns `null`: `stopListening`, sleep 2000 ms, `startListening`, sleep 100 ms, second `sendCMD` (=> up to 2x3 UDP attempts).
 - response with `res==1` => `startStatoTimer()`; any other outcome with a non-null response => `hideProgress` + `showGetPin()` (PIN dialog, interpreted as wrong PIN; `ERRPICO16` "PIN error" exists in `strings.xml:12` but is not referenced here).
 - `null` response and `!UDPSocket.isConnected()` (`InetAddress.isReachable(2000)` on `ipDest`, `UD:359-365`) => toast `connectToPolaris` + `reconnect()`. `null` response but host reachable => falls into `hideProgress` + `showGetPin()` like a wrong PIN.

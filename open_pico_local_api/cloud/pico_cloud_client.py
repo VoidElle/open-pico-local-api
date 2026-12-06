@@ -148,6 +148,24 @@ class PicoCloudClient(PicoClient):
         self._require_connected()
         return self.serial
 
+    async def check_pin(self, retry: bool = True) -> bool:
+        """
+        Check whether the backend accepts this device's PIN.
+
+        The backend checks the PIN on every device call, so a status read is the
+        check. The local check_pin command would not work here: SendPicoCmd only
+        acks, the device's reply never comes back.
+        """
+        try:
+            await self.get_status(retry)
+        except PicoAuthError:
+            raise
+        except PicoDeviceError as e:
+            if str(e) == "Wrong PIN":
+                return False
+            raise
+        return True
+
     async def get_plants(self) -> List[Dict[str, Any]]:
         """GET GetPlants: plants and the devices bound to this account."""
         self._require_connected()
