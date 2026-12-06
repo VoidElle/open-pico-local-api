@@ -143,6 +143,11 @@ class PicoCloudClient(PicoClient):
         except Exception as e:
             raise PicoDeviceError(f"Failed to parse device status: {e}")
 
+    async def get_serial(self, retry: bool = True) -> str:
+        """The serial this client was configured with: every cloud call is addressed by it."""
+        self._require_connected()
+        return self.serial
+
     async def get_plants(self) -> List[Dict[str, Any]]:
         """GET GetPlants: plants and the devices bound to this account."""
         self._require_connected()
