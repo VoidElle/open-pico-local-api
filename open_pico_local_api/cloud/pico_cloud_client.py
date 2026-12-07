@@ -20,7 +20,9 @@ from ..pico_client import PicoClient
 from ..exceptions.not_supported_error import NotSupportedError
 from ..exceptions.pico_connection_error import PicoConnectionError
 from ..exceptions.pico_device_error import PicoDeviceError
+from ..exceptions.pico_pin_error import PicoPinError
 from ..exceptions.pico_timeout_error import PicoTimeoutError
+from ..models.command_response_model import CommandResponseModel
 from ..models.pico_device_model import PicoDeviceModel
 
 from .crypto import PicoCipher
@@ -158,12 +160,8 @@ class PicoCloudClient(PicoClient):
         """
         try:
             await self.get_status(retry)
-        except PicoAuthError:
-            raise
-        except PicoDeviceError as e:
-            if str(e) == "Wrong PIN":
-                return False
-            raise
+        except PicoPinError:
+            return False
         return True
 
     async def get_plants(self) -> List[Dict[str, Any]]:
@@ -212,6 +210,10 @@ class PicoCloudClient(PicoClient):
             "POST", f"/api/v1/SendPicoCmd?picoSerial={self.serial}&PIN={self.pin}", body, retry)
         return {"idp": cmd["idp"], "frm": "mqtt", "cmd": cmd.get("cmd", "")}
 
+    def _command_result(self, result: Optional[Dict[str, Any]]) -> CommandResponseModel:
+        """The backend already said ResCode 0; its ack carries no device res to check."""
+        return CommandResponseModel.from_dict(result or {})
+
     async def _device_call(self, method: str, path: str, body: Optional[dict], retry: bool) -> Dict[str, Any]:
         """Authenticated call with retry; re-logs in when the session is old or the server says 401."""
         async with self._command_lock:
@@ -236,7 +238,7 @@ class PicoCloudClient(PicoClient):
                 if code == 0:
                     return res
                 if code == 2:
-                    raise PicoDeviceError("Wrong PIN")
+                    raise PicoPinError("Wrong PIN")
                 raise PicoDeviceError(f"Cloud rejected request (ResCode {code})")
             raise last
 

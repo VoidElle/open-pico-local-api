@@ -65,6 +65,7 @@ Confirmed in the field: the PICO always replies to UDP 40069, whatever the sourc
 - **Lib** (`pico_client.py:574-580`): any reply with `res != 99` and the right idp is returned. `CommandResponseModel` has no `res`. `get_status` builds `PicoDeviceModel` without checking it (`pico_device_model.py:144` default `res=0`).
 - **Impact:** a wrong PIN or a device error looks like success; an error reply parsed as state produces made-up defaults.
 - **Fix:** expose `res`; raise `PicoDeviceError` if `res != 1`; `get_status` requires `res==1`.
+- **Done for commands:** every `upd_pico` command goes through `PicoClient._command_result`, which requires `res==1` and raises `PicoPinError` for `res` 2 or 7 and `PicoDeviceError` for any other reply. `stato_sync` and `pico_info` are left unchecked on purpose, like the app: the device answers them with `res: 1` whatever the PIN, so a check there would catch nothing.
 
 ## 3. `err` with all-zero arrays → permanent error — medium
 

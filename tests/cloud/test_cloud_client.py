@@ -7,7 +7,7 @@ from aiohttp.test_utils import TestServer
 
 from open_pico_local_api.cloud import PicoCloudClient, PicoAuthError
 from open_pico_local_api.cloud.crypto import PicoCipher
-from open_pico_local_api import DeviceModeEnum, PicoDeviceError
+from open_pico_local_api import CommandResponseModel, DeviceModeEnum, PicoDeviceError, PicoPinError
 
 ANDROID_ID = "0123456789abcdef"
 # Real GetPICOState shape: flat backend ("db") fields + `lastpk` = last device packet as a JSON string.
@@ -44,6 +44,8 @@ def make_backend(sent: list) -> web.Application:
     async def send_cmd(req):
         if not check_token(req):
             return web.Response(status=401)
+        if req.query["PIN"] != "1234":  # the app handles ResCode 2 on any device call
+            return web.json_response({"ResCode": 2}, status=400)
         sent.append(await req.json())
         return web.json_response({"ResCode": 0})
 
@@ -121,6 +123,20 @@ class CloudClientTest(unittest.IsolatedAsyncioTestCase):
         async with self.client(pin="0000") as c:
             self.assertIs(await c.check_pin(retry=False), False)
         self.assertEqual(self.sent, [])  # a status read is the check: no command is sent
+
+    async def test_command_ack_has_no_res_to_check(self):
+        # the backend only acks (ResCode 0): a command is not refused for lacking the device's res
+        async with self.client() as c:
+            self.assertIsInstance(await c.set_led_status(True), CommandResponseModel)
+
+    async def test_wrong_pin_raises_pin_error(self):
+        async with self.client(pin="0000") as c:
+            with self.assertRaises(PicoPinError):
+                await c.get_status(retry=False)
+            with self.assertRaises(PicoPinError):
+                await c.turn_on(retry=False)
+        self.assertEqual(self.sent, [])
+
 
 
 class CryptoTest(unittest.TestCase):
