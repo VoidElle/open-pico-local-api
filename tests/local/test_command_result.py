@@ -37,39 +37,36 @@ def reply(res):
 
 class TestCommandResult(unittest.IsolatedAsyncioTestCase):
 
-    async def _each(self, device_reply):
+    async def test_accepted_command_returns_the_response(self):
         for name, call in COMMANDS.items():
             with self.subTest(command=name):
-                yield name, call(connected_client(device_reply))
-
-    async def test_accepted_command_returns_the_response(self):
-        async for _, pending in self._each(reply(1)):
-            result = await pending
-            self.assertIsInstance(result, CommandResponseModel)
-            self.assertEqual((result.idp, result.command), (7, "upd_pico"))
+                result = await call(connected_client(reply(1)))
+                self.assertIsInstance(result, CommandResponseModel)
+                self.assertEqual((result.idp, result.command), (7, "upd_pico"))
 
     async def test_wrong_pin_raises_pin_error(self):
-        async for _, pending in self._each(reply(2)):
-            with self.assertRaises(PicoPinError):
-                await pending
+        for name, call in COMMANDS.items():
+            with self.subTest(command=name), self.assertRaises(PicoPinError):
+                await call(connected_client(reply(2)))
 
     async def test_no_pin_raises_pin_error(self):
-        async for _, pending in self._each(reply(7)):
-            with self.assertRaises(PicoPinError):
-                await pending
+        for name, call in COMMANDS.items():
+            with self.subTest(command=name), self.assertRaises(PicoPinError):
+                await call(connected_client(reply(7)))
 
     async def test_other_refusals_raise_device_error(self):
         # an unknown res, or a reply without res, is refused but is not a PIN problem
         for device_reply in (reply(5), {"idp": 7, "frm": "mst", "cmd": "upd_pico"}):
-            async for _, pending in self._each(device_reply):
-                with self.assertRaises(PicoDeviceError) as ctx:
-                    await pending
-                self.assertNotIsInstance(ctx.exception, (PicoPinError, PicoTimeoutError))
+            for name, call in COMMANDS.items():
+                with self.subTest(command=name, reply=device_reply):
+                    with self.assertRaises(PicoDeviceError) as ctx:
+                        await call(connected_client(device_reply))
+                    self.assertNotIsInstance(ctx.exception, (PicoPinError, PicoTimeoutError))
 
     async def test_no_reply_raises_timeout(self):
-        async for _, pending in self._each(None):
-            with self.assertRaises(PicoTimeoutError):
-                await pending
+        for name, call in COMMANDS.items():
+            with self.subTest(command=name), self.assertRaises(PicoTimeoutError):
+                await call(connected_client(None))
 
     async def test_command_is_sent_once(self):
         client = connected_client(reply(2))
