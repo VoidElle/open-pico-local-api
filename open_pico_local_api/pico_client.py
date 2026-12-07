@@ -12,6 +12,7 @@ from open_pico_local_api.enums.device_mode_enum import DeviceModeEnum
 from open_pico_local_api.enums.target_humidity_enum import TargetHumidityEnum
 from open_pico_local_api.exceptions.not_supported_error import NotSupportedError
 from open_pico_local_api.exceptions.pico_device_error import PicoDeviceError
+from open_pico_local_api.exceptions.pico_pin_error import PicoPinError
 from open_pico_local_api.exceptions.pico_connection_error import PicoConnectionError
 from open_pico_local_api.exceptions.pico_timeout_error import PicoTimeoutError
 from open_pico_local_api.models.command_response_model import CommandResponseModel
@@ -243,9 +244,7 @@ class PicoClient:
         }
 
         result = await self._execute_command_with_retry(cmd, retry)
-        if result is None:
-            raise PicoTimeoutError("Command timed out")
-        return CommandResponseModel.from_dict(result)
+        return self._command_result(result)
 
     async def change_fan_speed(self, percentage: int, retry: bool = True, force=False) -> CommandResponseModel:
         """Change the fan speed"""
@@ -267,9 +266,7 @@ class PicoClient:
         }
 
         result = await self._execute_command_with_retry(cmd, retry)
-        if result is None:
-            raise PicoTimeoutError("Command timed out")
-        return CommandResponseModel.from_dict(result)
+        return self._command_result(result)
 
     async def set_night_mode(self, enable: bool, retry: bool = True, force=False) -> CommandResponseModel:
         """Set night mode"""
@@ -289,9 +286,7 @@ class PicoClient:
         }
 
         result = await self._execute_command_with_retry(cmd, retry)
-        if result is None:
-            raise PicoTimeoutError("Command timed out")
-        return CommandResponseModel.from_dict(result)
+        return self._command_result(result)
 
     async def set_led_status(self, enable: bool, retry: bool = True) -> CommandResponseModel:
         """Set LED status"""
@@ -306,9 +301,7 @@ class PicoClient:
         }
 
         result = await self._execute_command_with_retry(cmd, retry)
-        if result is None:
-            raise PicoTimeoutError("Command timed out")
-        return CommandResponseModel.from_dict(result)
+        return self._command_result(result)
 
     async def set_target_humidity(self, target_humidity: TargetHumidityEnum, retry: bool = True,
                                   force=False) -> CommandResponseModel:
@@ -330,9 +323,7 @@ class PicoClient:
         }
 
         result = await self._execute_command_with_retry(cmd, retry)
-        if result is None:
-            raise PicoTimeoutError("Command timed out")
-        return CommandResponseModel.from_dict(result)
+        return self._command_result(result)
 
     async def reset_maintenance(self, retry: bool = True) -> CommandResponseModel:
         """
@@ -371,9 +362,7 @@ class PicoClient:
         }
 
         result = await self._execute_command_with_retry(cmd, retry)
-        if result is None:
-            raise PicoTimeoutError("Command timed out")
-        return CommandResponseModel.from_dict(result)
+        return self._command_result(result)
 
     # ----------------------------
     # DIAGNOSTICS
@@ -631,6 +620,24 @@ class PicoClient:
 
         return None
 
+    def _command_result(self, result: Optional[Dict[str, Any]]) -> CommandResponseModel:
+        """
+        Turn the device's reply to a command into a CommandResponseModel.
+
+        The device answers every command, but only applies it when the reply has
+        res 1 (the official app requires the same). A wrong PIN gives res 2 and a
+        missing PIN res 7: both raise PicoPinError. Any other reply raises
+        PicoDeviceError, and no reply raises PicoTimeoutError.
+        """
+        if result is None:
+            raise PicoTimeoutError("Command timed out")
+        res = result.get("res")
+        if res in (2, 7):
+            raise PicoPinError("Command refused: wrong PIN" if res == 2 else "Command refused: no PIN")
+        if res != 1:
+            raise PicoDeviceError(f"Command refused by the device: res={res}")
+        return CommandResponseModel.from_dict(result)
+
     async def _set_on_off(self, turn_on: bool, retry: bool = True) -> CommandResponseModel:
         """Turn the device on or off"""
         if not self._connected:
@@ -644,6 +651,4 @@ class PicoClient:
         }
 
         result = await self._execute_command_with_retry(cmd, retry)
-        if result is None:
-            raise PicoTimeoutError("Command timed out")
-        return CommandResponseModel.from_dict(result)
+        return self._command_result(result)

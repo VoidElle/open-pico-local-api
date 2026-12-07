@@ -13,7 +13,7 @@ Async Python library (asyncio, Python 3.11+) for controlling Tecnosystemi Pico H
 - **`SharedTransportManager`** (`shared_transport_manager.py`) - singleton managing a single shared UDP socket, routing packets to the correct `PicoClient` via IDP ranges.
 - **`enums/`** - `DeviceModeEnum`, `TargetHumidityEnum`, `OnOffStateEnum`
 - **`models/`** - dataclass-style models: `PicoDeviceModel`, `CommandResponseModel`, `DeviceInfoModel`, `OperatingParametersModel`, `SensorReadingsModel`, etc.
-- **`exceptions/`** - `PicoDeviceError` (base), `PicoConnectionError`, `PicoTimeoutError`, `NotSupportedError`
+- **`exceptions/`** - `PicoDeviceError` (base), `PicoConnectionError`, `PicoTimeoutError`, `NotSupportedError`, `PicoPinError`
 - **`utils/auto_reconnect.py`** - opt-in `@auto_reconnect` decorator (retries on `PicoConnectionError`/`OSError`); **not applied** to `PicoClient`, which has no `_auto_reconnect` attributes
 - **`utils/constants.py`** - preset mode lists (e.g., `MODULAR_FAN_SPEED_PRESET_MODES`, `HUMIDITY_SELECTOR_PRESET_MODES`)
 - **`cloud/`** - cloud fallback, imported from `open_pico_local_api.cloud` (not re-exported at top level):
@@ -71,10 +71,10 @@ Valid Pico response identified by: `idp == 0`, `fw_ver` present, `mod` present.
 - Python 3.11+ required
 
 ## Testing
-- Test suite lives in `tests/` - 125 tests (`tests/local/` UDP, `tests/cloud/` cloud client and examples); runtime deps: `aiohttp`, `cryptography` (install with `pip install -e .`, otherwise `tests/cloud` fails to import and only 111 tests run)
+- Test suite lives in `tests/` - 136 tests (`tests/local/` UDP, `tests/cloud/` cloud client and examples); runtime deps: `aiohttp`, `cryptography` (install with `pip install -e .`, otherwise `tests/cloud` fails to import and only 120 tests run)
 - Cloud tests run against a local fake backend (`aiohttp.test_utils.TestServer` + `base_url`) that enforces the rolling-token counter; never hit the real backend in tests. Each login resets the fake token counter
 - `tests/cloud/test_examples.py` runs each `examples/cloud/` script (except the endless `monitor_cloud.py`) against that backend, with `asyncio.sleep` skipped: update it when an example's CLI or output changes
 - Run locally: `./scripts/run_tests.sh` or `python3 -W all -m unittest discover -s tests -t . -v`
 - CI runs on push/PR via `.github/workflows/tests.yml` (Python 3.11, 3.12, 3.13)
-- Always run tests after changes; all 125 must pass with `-W all` (zero warnings)
+- Always run tests after changes; all 136 must pass with `-W all` (zero warnings)
 - `SharedTransportManager` singleton tests must reset `_instance = None; _lock = asyncio.Lock()` in `setUp` (`_lock = None` breaks `get_instance()`)

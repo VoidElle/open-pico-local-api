@@ -477,10 +477,10 @@ await device.set_night_mode(True, force=True)
 
 ### PIN Check
 
-`get_status()` works with any PIN: the device answers a status read whatever PIN it gets. Commands need the right one, and a command with a wrong PIN is refused without an error. Use `check_pin()` to validate a PIN, for example when the user first enters it.
+`get_status()` works with any PIN: the device answers a status read whatever PIN it gets. Commands need the right one: a command with a wrong PIN is refused by the device and raises `PicoPinError` (see [Exception Handling](#-exception-handling)). Use `check_pin()` to validate a PIN, for example when the user first enters it.
 ```python
 if not await device.check_pin():
-    print("Wrong PIN: commands will be ignored")
+    print("Wrong PIN: commands will be refused")
 ```
 
 Returns `True` when the device accepts the PIN and `False` when it refuses it (wrong PIN, or no PIN). No reply raises `PicoTimeoutError`; an unexpected reply raises `PicoDeviceError`, so a network problem is not reported as a wrong PIN. It sends the app's `check_pin` command, which changes nothing on the device. `PicoCloudClient.check_pin()` does a status read instead, because the backend checks the PIN on every call.
@@ -734,8 +734,11 @@ The library provides custom exceptions for different scenarios:
 | `PicoConnectionError` | Connection establishment or communication failures |
 | `PicoTimeoutError` | Operation exceeded timeout duration |
 | `NotSupportedError` | Feature not supported in current operating mode |
-| `PicoDeviceError` | General device-related errors (base class) |
+| `PicoPinError` | The device refused a command because the PIN is wrong or missing. Subclass of `PicoDeviceError` |
+| `PicoDeviceError` | General device-related errors (base class). Also raised when the device refuses a command for another reason |
 | `PicoAuthError` | Cloud only: login rejected or token refused. Subclass of `PicoDeviceError`, import from `open_pico_local_api.cloud` |
+
+Commands (`turn_on`, `change_operating_mode`, `set_led_status`, `reset_maintenance`, ...) are applied by the device only when it replies `res: 1`, the same rule as the official app. A reply with `res: 2` (wrong PIN) or `res: 7` (no PIN) raises `PicoPinError`; any other reply raises `PicoDeviceError`. Status reads (`get_status`, `get_serial`) are not checked: the device answers them whatever the PIN. In cloud mode the backend's `ResCode 2` raises `PicoPinError` too.
 
 `ValueError` is raised for invalid arguments: `bruteforce_idp` with `start > end`, or an invalid / IPv6 subnet in `PicoAutoDiscovery.discover`.
 
@@ -967,7 +970,7 @@ Runs the full unit test suite with verbose output.
 
 ## 🧪 Testing
 
-The library ships with a full unit test suite (125 tests) covering all modules.
+The library ships with a full unit test suite (136 tests) covering all modules.
 
 ### Run locally
 
@@ -992,13 +995,13 @@ Tests run automatically on every push and pull request via GitHub Actions, acros
 | `exceptions/` | 10 |
 | `enums/` | 8 |
 | `models/` | 43 |
-| `pico_client.py` | 12 |
+| `pico_client.py` | 21 |
 | `shared_transport_manager.py` | 20 |
 | `pico_auto_discovery.py` | 12 |
 | `utils/auto_reconnect.py` | 6 |
-| `cloud/` | 7 |
+| `cloud/` | 9 |
 | `examples/cloud/` | 7 |
-| **Total** | **125** |
+| **Total** | **136** |
 
 ---
 

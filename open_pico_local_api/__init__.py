@@ -10,6 +10,7 @@ from .exceptions.pico_device_error import PicoDeviceError
 from .exceptions.pico_connection_error import PicoConnectionError
 from .exceptions.pico_timeout_error import PicoTimeoutError
 from .exceptions.not_supported_error import NotSupportedError
+from .exceptions.pico_pin_error import PicoPinError
 
 from .models.command_response_model import CommandResponseModel
 from .models.device_info_model import DeviceInfoModel
@@ -34,6 +35,7 @@ __all__ = [
     "PicoConnectionError",
     "PicoTimeoutError",
     "NotSupportedError",
+    "PicoPinError",
     # Models
     "CommandResponseModel",
     "DeviceInfoModel",
