@@ -187,6 +187,38 @@ class PicoClient:
             raise PicoDeviceError(f"pico_info reply has no serial: {response}")
         return str(serial).upper()
 
+    async def check_pin(self, retry: bool = True) -> bool:
+        """
+        Check whether the device accepts this client's PIN.
+
+        get_status() cannot tell: the device answers stato_sync whatever the PIN.
+        check_pin is the command the official app uses, and it changes nothing
+        on the device.
+
+        Returns True for res 1 (right PIN) and False for res 2 (wrong PIN) or
+        res 7 (no PIN). Raises PicoTimeoutError when the device does not reply
+        and PicoDeviceError for a reply without res or with any other value,
+        so a network or protocol problem is not reported as a wrong PIN.
+        """
+        if not self._connected:
+            raise PicoConnectionError("Not connected to device")
+
+        cmd = {
+            "cmd": "check_pin",
+            "frm": "app",
+            "pin": self.pin
+        }
+
+        response = await self._execute_command_with_retry(cmd, retry)
+        if response is None:
+            raise PicoTimeoutError("PIN check timed out")
+        res = response.get("res")
+        if res == 1:
+            return True
+        if res in (2, 7):
+            return False
+        raise PicoDeviceError(f"Unexpected reply to check_pin: res={res}")
+
     async def turn_on(self, retry: bool = True) -> CommandResponseModel:
         """Turn the device on"""
         return await self._set_on_off(True, retry)

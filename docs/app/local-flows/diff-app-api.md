@@ -162,7 +162,7 @@ Confirmed in the field: the PICO always replies to UDP 40069, whatever the sourc
 ## 24-25. Missing features — low (gap, no wrong value sent)
 
 - **Runtime commands:**
-  - `check_pin` (`res==1` = valid PIN)
+  - `check_pin` (`res==1` = valid PIN): now implemented as `PicoClient.check_pin()`
   - `upd_datetime` (`date yyyy-MM-dd`, `time HH:mm:00`, `week` 0 = Mon; `PicoActivity.java:1879-1882`). App bug: `PICOCronoSummaryActivity.java:113-117` sends `hh:mm:ss` (12-hour format); neither path sets the pin.
   - `get_fasce`/`set_fasce` (D0..D6, 4 slots `[start_min,end_min,mod,speed,hum]`, empty slot `[-1,-1,0,0,0]`)
   - `upd_pico` with `m_crono` 1/2
