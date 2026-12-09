@@ -30,12 +30,14 @@ class ParameterArraysModel:
 
     @property
     def active_errors(self) -> List[int]:
-        """Get all active error codes.
+        """Get the active error codes of this Pico.
 
-        err holds one list per unit (index 0 is this Pico, the others are cascaded
-        units). Like the official app, a code of 0 means no error and is skipped.
+        err holds one list per unit: index 0 is this Pico, the others are cascaded
+        units, which this library does not support (like man, only index 0 is read).
+        Like the official app, a code of 0 means no error and is skipped.
         """
-        return [code for err_list in self.errors for code in err_list if code]
+        own = self.errors[0] if self.errors else []
+        return [code for code in own if code]
 
     @staticmethod
     def _raw(values: List[int], index: int) -> Optional[float]:

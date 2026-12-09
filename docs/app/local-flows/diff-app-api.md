@@ -170,6 +170,13 @@ Confirmed in the field: the PICO always replies to UDP 40069, whatever the sourc
 
 ---
 
+## Intended differences
+
+Not bugs: the library and the Home Assistant integration do not support master/slave (cascade) setups, so they read only the index of the PICO itself.
+
+- **`err`**: the app shows the error icon if any code of any unit is `!= 0` (`02-pico-runtime.md` §3.2). The lib reads only `err[0]`: `active_errors` lists its non-zero codes and `has_errors`/`is_healthy` follow from it (`models/parameter_arrays_model.py`). Errors of cascaded units are ignored on purpose.
+- **`man`**: same rule, only `man[0]` is read (see #13).
+
 ## Discarded
 
 - "IDP bruteforce in `../../../scripts`": refuted. The tool is `examples/local/idp_diagnostic.py`, already linked in `docs/retry-logic.md:122`; its docstring already warns about the duration.

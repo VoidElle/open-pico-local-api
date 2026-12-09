@@ -63,7 +63,7 @@ Add to your integration's `manifest.json` and Home Assistant will install the li
 
 ```json
 "requirements": [
-  "open-pico-local-api==2.12.1"
+  "open-pico-local-api==2.12.2"
 ]
 ```
 
@@ -698,7 +698,7 @@ Device parameter arrays and error tracking.
 params = status.parameters
 
 print(f"Has Errors: {params.has_errors}")
-print(f"Active Errors: {params.active_errors}")
+print(f"Active Errors: {params.active_errors}")  # non-zero codes of err[0] (this Pico)
 print(f"Realtime Params: {params.realtime}")
 
 # Room values parsed from par_amb (None when not available)
@@ -719,6 +719,12 @@ Room values:
 - The room values are the last extraction readings, not live ones: the library cannot tell how old they are.
 - `room_co2` follows the official app: valid only when the raw value is between 30000 and 300000 (300 to 3000 ppm), otherwise `None`. `sensors.air_quality` (`v_AirQ`) is not CO2 in ppm.
 - `supply_temperature`, `supply_humidity` and `supply_co2` read `par_ext` with the same rules. The device refreshes `par_ext` while it supplies air, after the heat exchanger: the temperature is not the outdoor temperature, and the humidity is relative to it. `supply_co2` is close to outdoor CO2. In Comfort Winter and for about 2 minutes after a mode change, `par_ext` is `-999`.
+
+Errors:
+
+- `err` holds one list of codes per unit. Index 0 is this Pico; the other indexes are cascaded (slave) units, which the library does not support. Like `man`, only index 0 is read.
+- `active_errors` lists the non-zero codes of `err[0]`: a code of `0` means no error, as in the official app. `has_errors` is `True` when that list is not empty, and `is_healthy` is `False` in that case.
+- A code is `category * 1000 + mask`, with an 8-bit mask: each set bit is a separate error. For example `1001` is "temperature sensor not found", `3003` is "limit switch not found" plus "shutter error". The library returns the raw codes and does not decode them.
 
 ### **CommandResponseModel**
 
