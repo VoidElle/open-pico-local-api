@@ -9,6 +9,7 @@ from open_pico_local_api.models.pico_device_model import PicoDeviceModel
 from open_pico_local_api.models.sensor_readings_model import SensorReadingsModel
 from open_pico_local_api.models.operating_parameters_model import OperatingParametersModel
 from open_pico_local_api.models.parameter_arrays_model import ParameterArraysModel
+from open_pico_local_api.models.system_info_model import SystemInfoModel
 
 
 # Minimal realistic device payload
@@ -225,6 +226,24 @@ class TestSensorReadingsModel(unittest.TestCase):
         m = self._make(tvoc=10)
         self.assertTrue(m.has_air_quality)
 
+
+
+class TestSystemInfoModel(unittest.TestCase):
+
+    @staticmethod
+    def _make(uptime):
+        return SystemInfoModel(counter=0, memory_free=0, uptime=uptime, date="NO RTC", time="NO RTC", week=-1)
+
+    def test_uptime_is_milliseconds(self):
+        # Real value from a device that had been up for about 38.4 days
+        m = self._make(3_318_984_505)
+        self.assertAlmostEqual(m.uptime_hours, 921.94, places=2)
+        self.assertAlmostEqual(m.uptime_days, 38.41, places=2)
+
+    def test_uptime_zero(self):
+        m = self._make(0)
+        self.assertEqual(m.uptime_hours, 0)
+        self.assertEqual(m.uptime_days, 0)
 
 class TestOperatingParametersModel(unittest.TestCase):
 
