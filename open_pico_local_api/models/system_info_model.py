@@ -6,7 +6,7 @@ class SystemInfoModel:
     """System information and diagnostics"""
     counter: int  # cntr
     memory_free: int  # memfree
-    uptime: int  # up_time (in seconds presumably)
+    uptime: int  # up_time, in milliseconds (measured: ~1000 per second)
     date: str
     time: str
     week: int
@@ -19,12 +19,12 @@ class SystemInfoModel:
     @property
     def uptime_hours(self) -> float:
         """Uptime in hours"""
-        return self.uptime / 3600 if self.uptime > 0 else 0
+        return self.uptime / 3_600_000 if self.uptime > 0 else 0
 
     @property
     def uptime_days(self) -> float:
         """Uptime in days"""
-        return self.uptime / 86400 if self.uptime > 0 else 0
+        return self.uptime / 86_400_000 if self.uptime > 0 else 0
 
     @property
     def memory_free_kb(self) -> float:
