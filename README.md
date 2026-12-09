@@ -674,7 +674,10 @@ print(f"Fan Speed Now: {op.speed_row}%")      # spd_row: instantaneous, dips on 
 print(f"Fan Running: {op.fan_running}")
 print(f"Night Mode: {op.is_night_mode_active}")
 print(f"LED On: {op.is_led_state_on}")
+print(f"Extracting: {op.is_extracting}")  # None when fan_dir or verso is unknown
 ```
+
+`is_extracting` reads the airflow phase from `fan_dir` and `verso` (installation direction) only: extraction is `fan_dir` 2 with `verso` 1, and `fan_dir` 1 with `verso` 2. If your unit behaves differently, for example the packet carries `AMB_tmpr` while `is_extracting` is `False` for a whole phase, [open an issue](https://github.com/VoidElle/open-pico-local-api/issues) with a few minutes of capture from `examples/local/capture_air_arrays.py` and your `modello`, `verso` and firmware. Around an airflow reversal a mismatch of a few seconds is normal.
 
 ### **SystemInfoModel**
 
@@ -702,6 +705,11 @@ print(f"Realtime Params: {params.realtime}")
 print(f"Room Temperature: {params.room_temperature}°C")
 print(f"Room Humidity: {params.room_humidity}%")
 print(f"Room CO2: {params.room_co2} ppm")
+
+# Supply air values parsed from par_ext (None when not available)
+print(f"Supply Temperature: {params.supply_temperature}°C")
+print(f"Supply Humidity: {params.supply_humidity}%")
+print(f"Supply CO2: {params.supply_co2} ppm")
 ```
 
 Room values:
@@ -710,7 +718,7 @@ Room values:
 - Each property is `None` when the device sends no value (`-999`, a missing array, or a field left at `0`). Fall back to the live readings in that case. This is normal right after a reboot. In Comfort Winter it is the usual state: `par_amb` holds a value for under a minute about once an hour.
 - The room values are the last extraction readings, not live ones: the library cannot tell how old they are.
 - `room_co2` follows the official app: valid only when the raw value is between 30000 and 300000 (300 to 3000 ppm), otherwise `None`. `sensors.air_quality` (`v_AirQ`) is not CO2 in ppm.
-- `par_ext` is not parsed: it is measured on air that has already crossed the heat exchanger, so it is not outdoor air.
+- `supply_temperature`, `supply_humidity` and `supply_co2` read `par_ext` with the same rules. The device refreshes `par_ext` while it supplies air, after the heat exchanger: the temperature is not the outdoor temperature, and the humidity is relative to it. `supply_co2` is close to outdoor CO2. In Comfort Winter and for about 2 minutes after a mode change, `par_ext` is `-999`.
 
 ### **CommandResponseModel**
 
@@ -876,6 +884,7 @@ open-pico-local-api/
 │   │   ├── auto_discovery.py          # Discover devices then read their status
 │   │   ├── adaptive_climate.py        # Auto-select mode from sensor readings
 │   │   ├── monitoring.py              # Continuous polling with alerts
+│   │   ├── capture_air_arrays.py      # Logs par_amb / par_ext packets to JSONL
 │   │   ├── maintenance.py             # Check and reset filter maintenance flag
 │   │   └── idp_diagnostic.py          # IDP bruteforce diagnostic
 │   └── cloud/                         # Cloud examples (PicoCloudClient)

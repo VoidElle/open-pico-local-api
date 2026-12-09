@@ -234,6 +234,19 @@ class TestOperatingParametersModel(unittest.TestCase):
         m = self._make(speed=0)
         self.assertFalse(m.fan_running)
 
+    def test_is_extracting_follows_verso(self):
+        cases = [
+            # (verso, fan_dir, expected)
+            (1, 2, True), (1, 1, False),
+            (2, 1, True), (2, 2, False),
+            (0, 1, None), (3, 1, None),   # unknown verso
+            (1, 0, None), (2, 3, None),   # unknown fan_dir
+        ]
+        for verso, fan_dir, expected in cases:
+            with self.subTest(verso=verso, fan_dir=fan_dir):
+                m = self._make(direction=verso, fan_direction=fan_dir)
+                self.assertIs(m.is_extracting, expected)
+
     def test_night_mode_active(self):
         m = self._make(night_mode=1)
         self.assertTrue(m.is_night_mode_active)
@@ -317,6 +330,48 @@ class TestParameterArraysModelRoomValues(unittest.TestCase):
         self.assertEqual(model.parameters.room_humidity, 50.4)
         self.assertEqual(model.parameters.room_co2, 923)
         self.assertIsNone(PicoDeviceModel.from_dict(_FULL_PAYLOAD).parameters.room_temperature)
+
+
+
+class TestParameterArraysModelSupplyValues(unittest.TestCase):
+
+    # par_ext and par_amb of a PICO PRO PLUS (fw 1.0.12) in CO2 Recovery, from issue #31
+    _EXTERNAL = [2382, 3834, 0, 0, 0]
+    _AMBIENT = [2455, 3799, 0, 0, 0]
+
+    @staticmethod
+    def _make(external, ambient=None):
+        return ParameterArraysModel(
+            realtime=[], minmax=[], ambient=ambient or [-999] * 5,
+            external=external, errors=[], manual=[],
+        )
+
+    def test_supply_values(self):
+        m = self._make(self._EXTERNAL, self._AMBIENT)
+        self.assertEqual(m.supply_temperature, 23.8)
+        self.assertEqual(m.supply_humidity, 38.3)
+        self.assertIsNone(m.supply_co2)  # dead CO2 sensor: raw 0
+        self.assertEqual(m.room_temperature, 24.6)  # reads par_amb, not par_ext
+
+    def test_supply_co2(self):
+        m = self._make([1600, 4000, 100, 42000, 0])
+        self.assertEqual(m.supply_co2, 420)
+        self.assertIsInstance(m.supply_co2, int)
+
+    def test_not_available(self):
+        # Comfort Winter, and about 2 minutes after a mode change
+        for external in ([-999] * 5, [0, 0, 0, 0, 0], [], None):
+            with self.subTest(external=external):
+                m = self._make(external)
+                self.assertIsNone(m.supply_temperature)
+                self.assertIsNone(m.supply_humidity)
+                self.assertIsNone(m.supply_co2)
+
+    def test_from_dict(self):
+        payload = {**_FULL_PAYLOAD, "par_ext": self._EXTERNAL}
+        model = PicoDeviceModel.from_dict(payload)
+        self.assertEqual(model.parameters.supply_temperature, 23.8)
+        self.assertIsNone(PicoDeviceModel.from_dict(_FULL_PAYLOAD).parameters.supply_temperature)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import List, Optional
 
-# par_amb layout, raw values x100:
+# par_amb and par_ext layout, raw values x100:
 # [0] temperature, [1] humidity, [2] air quality index, [3] CO2, [4] unknown.
 _AMB_TEMPERATURE = 0
 _AMB_HUMIDITY = 1
@@ -36,14 +36,38 @@ class ParameterArraysModel:
             errors.extend(err_list)
         return errors
 
-    def _ambient_raw(self, index: int) -> Optional[float]:
-        """Return par_amb[index], or None when missing or not available (-999)."""
-        if not isinstance(self.ambient, (list, tuple)) or len(self.ambient) <= index:
+    @staticmethod
+    def _raw(values: List[int], index: int) -> Optional[float]:
+        """Return values[index], or None when missing or not available (-999)."""
+        if not isinstance(values, (list, tuple)) or len(values) <= index:
             return None
-        raw = self.ambient[index]
+        raw = values[index]
         if not isinstance(raw, (int, float)) or raw == _NOT_AVAILABLE:
             return None
         return raw
+
+    @classmethod
+    def _temperature(cls, values: List[int]) -> Optional[float]:
+        raw = cls._raw(values, _AMB_TEMPERATURE)
+        # 0 with no humidity next to it is an array the device did not fill, not 0 °C.
+        if raw is None or (raw == 0 and not cls._raw(values, _AMB_HUMIDITY)):
+            return None
+        return round(raw / 100, 1)
+
+    @classmethod
+    def _humidity(cls, values: List[int]) -> Optional[float]:
+        raw = cls._raw(values, _AMB_HUMIDITY)
+        # 0 % is never a real reading: the device did not fill the field.
+        if not raw:
+            return None
+        return round(raw / 100, 1)
+
+    @classmethod
+    def _co2(cls, values: List[int]) -> Optional[int]:
+        raw = cls._raw(values, _AMB_CO2)
+        if raw is None or not _CO2_RAW_MIN <= raw <= _CO2_RAW_MAX:
+            return None
+        return round(raw / 100)
 
     @property
     def room_temperature(self) -> Optional[float]:
@@ -54,11 +78,7 @@ class ParameterArraysModel:
         the airflow in the alternating modes. The value is the last extraction
         reading, not a live one.
         """
-        raw = self._ambient_raw(_AMB_TEMPERATURE)
-        # 0 with no humidity next to it is an array the device did not fill, not 0 °C.
-        if raw is None or (raw == 0 and not self._ambient_raw(_AMB_HUMIDITY)):
-            return None
-        return round(raw / 100, 1)
+        return self._temperature(self.ambient)
 
     @property
     def room_humidity(self) -> Optional[float]:
@@ -66,11 +86,7 @@ class ParameterArraysModel:
 
         The value is the last extraction reading, not a live one.
         """
-        raw = self._ambient_raw(_AMB_HUMIDITY)
-        # 0 % is never a real reading: the device did not fill the field.
-        if not raw:
-            return None
-        return round(raw / 100, 1)
+        return self._humidity(self.ambient)
 
     @property
     def room_co2(self) -> Optional[int]:
@@ -78,7 +94,31 @@ class ParameterArraysModel:
 
         Valid only when the raw value is in 30000..300000, like the official app.
         """
-        raw = self._ambient_raw(_AMB_CO2)
-        if raw is None or not _CO2_RAW_MIN <= raw <= _CO2_RAW_MAX:
-            return None
-        return round(raw / 100)
+        return self._co2(self.ambient)
+
+    @property
+    def supply_temperature(self) -> Optional[float]:
+        """Supply air temperature in °C (par_ext[0] / 100), or None when not available.
+
+        par_ext is measured on incoming air after the heat exchanger: this is
+        not the outdoor temperature. The device refreshes it while it supplies
+        air and holds it while it extracts. Same rules as room_temperature.
+        """
+        return self._temperature(self.external)
+
+    @property
+    def supply_humidity(self) -> Optional[float]:
+        """Supply air relative humidity in % (par_ext[1] / 100), or None when not available.
+
+        Relative to the supply air temperature, so not the outdoor humidity.
+        """
+        return self._humidity(self.external)
+
+    @property
+    def supply_co2(self) -> Optional[int]:
+        """Supply air CO2 in ppm (par_ext[3] / 100), or None without a valid reading.
+
+        Close to outdoor CO2: the heat exchanger does not change it.
+        Valid only when the raw value is in 30000..300000, like the official app.
+        """
+        return self._co2(self.external)
