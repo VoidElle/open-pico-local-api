@@ -670,7 +670,7 @@ op = status.operating
 print(f"Mode: {op.mode}")
 print(f"Is On: {op.is_on}")
 print(f"Fan Speed: {op.speed_requested}%")   # spd_rich: setpoint 0-100, what the app shows
-print(f"Fan Speed Now: {op.speed_row}%")      # spd_row: instantaneous, dips on airflow reversal
+print(f"Fan Speed Now: {op.speed_row}%")      # spd_row: instantaneous, differs per airflow phase
 print(f"Fan Running: {op.fan_running}")
 print(f"Night Mode: {op.is_night_mode_active}")
 print(f"LED On: {op.is_led_state_on}")
