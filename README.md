@@ -685,13 +685,13 @@ System diagnostics and health.
 ```python
 sys = status.system
 
-print(f"Uptime: {sys.uptime_days:.1f} days")
+print(f"Uptime: {sys.uptime} ms")                  # up_time: raw value, milliseconds
+print(f"Uptime: {sys.uptime_hours:.1f} hours")     # uptime / 3 600 000
+print(f"Uptime: {sys.uptime_days:.1f} days")       # uptime / 86 400 000
 print(f"Memory Free: {sys.memory_free_kb:.1f} KB")
 print(f"Has RTC: {sys.has_rtc}")
 print(f"Date/Time: {sys.date} {sys.time}")
 ```
-
-`uptime` is the raw `up_time` value, in milliseconds. A 32-bit counter would wrap after about 49.7 days.
 
 ### **ParameterArraysModel**
 
