@@ -693,8 +693,6 @@ print(f"Has RTC: {sys.has_rtc}")
 print(f"Date/Time: {sys.date} {sys.time}")
 ```
 
-> ⚠️ **Changed in 2.12.3:** `up_time` is in milliseconds (measured: about 1000 per second). Up to 2.12.2 `uptime_hours` and `uptime_days` read it as seconds and returned values 1000 times too large. `uptime` itself is unchanged. A 32-bit counter would wrap after about 49.7 days (not observed yet).
-
 ### **ParameterArraysModel**
 
 Device parameter arrays and error tracking.
