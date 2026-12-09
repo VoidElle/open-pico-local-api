@@ -3,7 +3,7 @@
 ## The Port Constraint
 
 Pico devices always **send their replies to UDP port 40069**, whatever the source port of the request
-(confirmed on hardware, see [app diff #4](app/local-flows/diff-app-api.md)). So the client must listen on
+(confirmed on hardware, see [app diff #3](app/local-flows/diff-app-api.md)). So the client must listen on
 40069, and the OS allows only one socket to bind a given port at a time. A naive one-socket-per-device
 approach would fail on the second device.
 

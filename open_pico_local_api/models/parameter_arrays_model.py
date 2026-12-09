@@ -26,15 +26,16 @@ class ParameterArraysModel:
     @property
     def has_errors(self) -> bool:
         """Check if device has any errors."""
-        return any(len(err_list) > 0 for err_list in self.errors)
+        return bool(self.active_errors)
 
     @property
     def active_errors(self) -> List[int]:
-        """Get all active error codes."""
-        errors = []
-        for err_list in self.errors:
-            errors.extend(err_list)
-        return errors
+        """Get all active error codes.
+
+        err holds one list per unit (index 0 is this Pico, the others are cascaded
+        units). Like the official app, a code of 0 means no error and is skipped.
+        """
+        return [code for err_list in self.errors for code in err_list if code]
 
     @staticmethod
     def _raw(values: List[int], index: int) -> Optional[float]:

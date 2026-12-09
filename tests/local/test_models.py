@@ -165,6 +165,21 @@ class TestPicoDeviceModel(unittest.TestCase):
         model = PicoDeviceModel.from_dict(payload)
         self.assertFalse(model.is_healthy)
 
+    def test_healthy_when_error_arrays_are_all_zero(self):
+        payload = dict(_FULL_PAYLOAD)
+        payload["err"] = [[0, 0], [0]]
+        model = PicoDeviceModel.from_dict(payload)
+        self.assertFalse(model.parameters.has_errors)
+        self.assertEqual(model.parameters.active_errors, [])
+        self.assertTrue(model.is_healthy)
+
+    def test_active_errors_skip_zero_codes(self):
+        payload = dict(_FULL_PAYLOAD)
+        payload["err"] = [[0, 1001], [0, 3002]]
+        model = PicoDeviceModel.from_dict(payload)
+        self.assertTrue(model.parameters.has_errors)
+        self.assertEqual(model.parameters.active_errors, [1001, 3002])
+
     def test_humidity_mode_support(self):
         payload = dict(_FULL_PAYLOAD)
         payload["mod"] = DeviceModeEnum.HUMIDITY_RECOVERY
