@@ -15,9 +15,9 @@ class OperatingParametersModel:
     mode: DeviceModeEnum  # mod
     step_mode: int  # step_mod
     on_off: OnOffStateEnum  # on_off
-    speed: int  # Current speed
-    speed_requested: int  # spd_rich: user setpoint 0..100 (what the app slider shows)
-    speed_row: int  # spd_row: instantaneous fan speed, differs per airflow phase
+    speed: int  # speed: level code, 1/2/3 = request 0/50/100, 4 = night mode, 0 = any other request
+    speed_requested: int  # spd_rich: user setpoint 0..100 (what the app slider shows), -10 in night mode
+    speed_row: int  # spd_row: motor drive value, not a percentage; differs per airflow phase
     fan_direction: int  # fan_dir
     direction: int  # verso
 

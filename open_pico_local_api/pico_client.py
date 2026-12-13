@@ -247,9 +247,16 @@ class PicoClient:
         return self._command_result(result)
 
     async def change_fan_speed(self, percentage: int, retry: bool = True, force=False) -> CommandResponseModel:
-        """Change the fan speed"""
+        """Change the fan speed.
+
+        percentage is the requested speed, 0..100: 0 is the minimum speed, not off.
+        """
         if not self._connected:
             raise PicoConnectionError("Not connected to device")
+
+        # the device refuses a request above 100 with res 7, the code it also uses for a missing PIN
+        if not 0 <= percentage <= 100:
+            raise ValueError(f"Fan speed must be between 0 and 100, got {percentage}")
 
         if not force:
             current_status = await self.get_status(retry=retry)

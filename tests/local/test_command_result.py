@@ -78,6 +78,28 @@ class TestCommandResult(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(issubclass(PicoPinError, PicoDeviceError))
 
 
+class TestFanSpeedRange(unittest.IsolatedAsyncioTestCase):
+    """The request is 0..100: anything else is rejected before a packet is sent."""
+
+    async def test_out_of_range_speed_is_rejected_and_not_sent(self):
+        for percentage in (-1, 101, 255):
+            for force in (False, True):
+                with self.subTest(percentage=percentage, force=force):
+                    client = connected_client(reply(1))
+                    with self.assertRaises(ValueError):
+                        await client.change_fan_speed(percentage, force=force)
+                    client.get_status.assert_not_awaited()
+                    client._execute_command_with_retry.assert_not_awaited()
+
+    async def test_range_limits_are_sent(self):
+        for percentage in (0, 100):
+            with self.subTest(percentage=percentage):
+                client = connected_client(reply(1))
+                await client.change_fan_speed(percentage, force=True)
+                sent = client._execute_command_with_retry.await_args.args[0]
+                self.assertEqual((sent["spd_row"], sent["speed"]), (percentage, 0))
+
+
 class TestStatusReadIsNotChecked(unittest.IsolatedAsyncioTestCase):
     """stato_sync and pico_info are answered whatever the PIN: their res is not checked."""
 

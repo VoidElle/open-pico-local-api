@@ -312,6 +312,35 @@ Error icon visible if any element != 0. `man`: icon visible if any element == 1,
 
 Integer array, index read: `[1]` humidity (`/100` => "% RH"), `[2]` quality index (arrow: `>400` => arrow 3, `>200` => 2, otherwise 1), `[3]` CO2 (`/100` => PPM; valid only if raw 30000..300000, otherwise refresh icon); `-999` = not available (`PA:441-526`). `[0]` is not read by the app. On a PICO PRO PLUS (`modello` 9, `vr` 2, fw 1.0.12) it is the room temperature x100 and tracks `AMB_tmpr` (observed). The device refreshes `par_amb` while it extracts room air (the packet carries `AMB_tmpr`) and holds it while it supplies outdoor air (the packet carries `EXT_tmpr`); `par_ext` does the opposite, so it is measured on air that has already crossed the heat exchanger (observed). The `fan_dir` value of each phase is not the same on every unit (observed): on 4 PICO PRO PLUS (`modello` 9, `verso` 1, fw 1.0.11 and 1.0.12) extraction is `fan_dir` 2 and supply `fan_dir` 1; on 2 `modello` 7 (`verso` 2, fw 1.0.12) in Heat Recovery extraction is `fan_dir` 1 and supply `fan_dir` 2, and `[0]` tracks `AMB_tmpr` there too. `verso` (installation direction, set by `config`, see [03-provisioning.md](03-provisioning.md)) swaps the numbering: extraction is `fan_dir` 2 with `verso` 1 and `fan_dir` 1 with `verso` 2. The library maps the phase from `verso` only (`OperatingParametersModel.is_extracting`). A unit that does not follow this rule should be reported in an issue with a capture from `examples/local/capture_air_arrays.py`. Around a reversal the packet can carry the new phase's `AMB_tmpr` / `EXT_tmpr` a few seconds before `fan_dir` flips. A phase's array starts to change about 15 to 35 s after the phase starts, then follows `AMB_tmpr` / `EXT_tmpr` (observed, 2 `modello` 7, phases of about 60 to 75 s). Every index is `-999` after a reboot, until the first extraction phase, and in Comfort Winter, except for under a minute about once an hour (observed). In CO2 Recovery `par_ext` is filled practically all the time; in Comfort Winter it is `-999` like `par_amb`; after a mode change it is `-999` for about 2 minutes (observed, 4 PICO PRO PLUS, fw 1.0.12). The library exposes `ParameterArraysModel.room_temperature`, `room_humidity` and `room_co2` from `par_amb`, and `supply_temperature`, `supply_humidity` and `supply_co2` from `par_ext`. Display depends on the mode (`showQualAria`, `PA:392-410`): 1=indoor, 2=outdoor, 3=alternating every 5000 ms (`runnableAQI`, `PA:171-183`, when alternating `lyHum` is hidden).
 
+### 3.4 Fan speed fields (observed on live devices)
+
+Not read from the app: observed on 4 PICO PRO PLUS (`modello` 9, `vr` 2, `TypeVentola` 2), one on firmware 1.0.11 and three on 1.0.12. Other models may differ.
+
+| Field | Meaning |
+|---|---|
+| `spd_rich` | The requested speed, 0..100. `-10` while night mode is on. 0 is the minimum speed, not "off". |
+| `speed` | In the state, a level code derived from the request: `1` = request 0, `2` = request 50, `3` = request 100, `4` = night, `0` = any other value. In `upd_pico`, `speed` 1 / 2 / 3 sets the request to 0 / 50 / 100 (tested with 2: `res` 1, then `spd_rich` 50), `speed` 4 turns night mode on, and `speed` 0 with `spd_row` N sets the request to N (what the SeekBar sends, 4.). |
+| `spd_row` | In the state, the motor drive value, not a percentage of airflow: `min + (max - min) * spd_rich / 100`, with `min` and `max` taken from the hardware table for the current airflow direction. Night mode uses a fixed entry of the same table. In `upd_pico` it is the request, 0..100: 101 is refused with `res` 7 and changes nothing. |
+
+The hardware table is returned by `{"cmd":"get_typehw","frm":"app"}` (no PIN needed). On all 4 units, in the order night, minimum, medium, maximum:
+
+```
+"bidi_immisione":  [44, 34, 18, 1]
+"bidi_estrazione": [58, 70, 80, 90]
+```
+
+| State | `speed` | `spd_rich` | `spd_row` supplying (`fan_dir` 1) | `spd_row` extracting (`fan_dir` 2) |
+|---|---|---|---|---|
+| Request 0 | 1 | 0 | 34 | 70 |
+| Request 2 | 0 | 2 | 33 | 70 |
+| Request 50 | 2 | 50 | 17 | 80 |
+| Request 100 | 3 | 100 | 1 | 90 |
+| Night mode | 4 | -10 | 44 | 58 |
+
+At 50 the supply value is 17, not the 18 of the table: the unit interpolates between the minimum and maximum entries (34 + (1 - 34) * 0.5 = 17.5) and does not use the medium entry.
+
+On this two-direction fan the drive value is centred on 50: below 50 the unit supplies air, above 50 it extracts. So `spd_row` 33 and 70 are the same slider position in the two directions, and night mode drives the fan well below the slider minimum (6 to 8 away from the centre, against 16 to 20). After each reversal `spd_row` restarts next to 50 and reaches its target in about 2 seconds (49, 48, 37, 33 when switching to supply at request 2).
+
 ## 4. Runtime commands `upd_pico`
 
 All go through `PicoActivity.updatePico(int)` (`PA:1435-1514`) in a thread, which builds the payload from `tmpPico` and calls `sendCmdUpdPico` (`PA:1555-1578`). Common: `cmd="upd_pico"`, `frm="app"`, auto `idp`, `pin=pico.getPin()`. Gson keys: subclass fields + base (order inferred, irrelevant).
@@ -571,7 +600,7 @@ Open questions (not resolvable from decompilation alone):
 - What does the device do with the `publish_sync_db` command? (The `ResDescr` structure, flat db fields + `lastpk`, is now confirmed: see [../http-flows/04-pico-cloud-runtime.md](../http-flows/04-pico-cloud-runtime.md#resdescr-shape-observed-on-a-live-device-fw-1012).)
 - Exact meaning of `vr` (values other than 1 and 3).
 - Whether the response to `upd_pico`/`set_fasce` is always `{res:1,...}` with the same `idp`, or whether some commands reply directly with the full `stato_sync` (the Python library describes the post-command `stato_sync` in `../../command-flow.md`; the app does not handle it because a state with `idp` = command ends up in `lastCmdResp`, not in `receiveStato`).
-- Actual range of `spd_rich`/`spd_row` (0..100 assumed from the SeekBar) and meaning of `speed` (1..3) in the state.
+- How the device chooses its speed in the automatic modes (CO2, humidity, natural ventilation). The range of `spd_rich`/`spd_row` and the meaning of `speed` are answered in [3.4](#34-fan-speed-fields-observed-on-live-devices).
 - Actual granularity accepted by the device for slot times (arbitrary minutes from midnight vs multiples of 15).
 - Index `[2]` of `par_amb`/`par_ext`: translated into arrows (trend/AQI), unit unknown. Whether `[0]` is the temperature on models other than `modello` 7 and 9.
 - Whether the device in LAN mode (STA, not AP) answers the same commands: the app never uses a LAN IP for PICO (always 192.168.4.1); the boundary with the cloud/MQTT goes through `frm="mqtt"`.
