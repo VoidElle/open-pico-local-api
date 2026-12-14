@@ -52,8 +52,8 @@ Reopen if a firmware version sends `w_rssi` in the local reply.
 |---|---|---|---|
 | `par_rt` | `parameters.realtime` | `[1765, 6625, 0, 0, 0]` (varies) | Realtime temperature ×100, humidity ×100, CO2 |
 | `par_mm` | `parameters.minmax` | `[1784, 6796, 0, 0, 0]` (varies) | |
-| `spd_row` | `operating.speed_row` | 19 to 84 (varies) | Actual fan speed. The coordinator only logs it. Not planned as an entity. |
-| `speed` | `operating.speed` | 3 | The fan entity uses `spd_rich`. |
+| `spd_row` | `operating.speed_row` | 19 to 84 (varies) | Motor drive value, not a percentage: see [02-pico-runtime.md](app/local-flows/02-pico-runtime.md#34-fan-speed-fields-observed-on-live-devices). The coordinator only logs it. |
+| `speed` | `operating.speed` | 3 | Level code derived from `spd_rich` (1 / 2 / 3 = request 0 / 50 / 100, 4 = night, 0 = other). The fan entity uses `spd_rich`. |
 | `Delta_tmprCiclo` | `operating.delta_temp_cycle` | 2 | |
 | `Delta_umdCiclo` | `operating.delta_humidity_cycle` | 5 | |
 | `s_co2` | `sensors.co2_setpoint` | 1000 | |

@@ -446,7 +446,7 @@ await device.change_fan_speed(75, force=True)
 ```
 
 **Parameters:**
-- `percentage` (int): Speed from 0-100
+- `percentage` (int): Speed from 0-100. 0 is the minimum speed, it does not turn the device off. A value outside 0-100 raises `ValueError` and nothing is sent
 - `retry` (bool): Enable retry logic
 - `force` (bool): Skip mode validation
 
@@ -670,12 +670,14 @@ op = status.operating
 print(f"Mode: {op.mode}")
 print(f"Is On: {op.is_on}")
 print(f"Fan Speed: {op.speed_requested}%")   # spd_rich: setpoint 0-100, what the app shows
-print(f"Fan Speed Now: {op.speed_row}%")      # spd_row: instantaneous, differs per airflow phase
+print(f"Fan Drive: {op.speed_row}")           # spd_row: motor drive value, not a percentage (see below)
 print(f"Fan Running: {op.fan_running}")
 print(f"Night Mode: {op.is_night_mode_active}")
 print(f"LED On: {op.is_led_state_on}")
 print(f"Extracting: {op.is_extracting}")  # None when fan_dir or verso is unknown
 ```
+
+`speed_requested` is the slider position: 0 is the minimum speed (not off), and it reads `-10` while night mode is on. `speed_row` is the value the unit drives the motor with. The unit derives it from `speed_requested` and from the airflow direction, so it is not a percentage of airflow. On two-direction fans it is centred on 50: below 50 the unit supplies air, above 50 it extracts, and the distance from 50 grows with the speed. On a PICO PRO PLUS a request of 0 reads 34 while supplying and 70 while extracting, a request of 100 reads 1 and 90, and night mode reads 44 and 58. Other models may use different values. Details in [docs/app/local-flows/02-pico-runtime.md](docs/app/local-flows/02-pico-runtime.md#34-fan-speed-fields-observed-on-live-devices).
 
 `is_extracting` reads the airflow phase from `fan_dir` and `verso` (installation direction) only: extraction is `fan_dir` 2 with `verso` 1, and `fan_dir` 1 with `verso` 2. If your unit behaves differently, for example the packet carries `AMB_tmpr` while `is_extracting` is `False` for a whole phase, [open an issue](https://github.com/VoidElle/open-pico-local-api/issues) with a few minutes of capture from `examples/local/capture_air_arrays.py` and your `modello`, `verso` and firmware. Around an airflow reversal a mismatch of a few seconds is normal.
 
