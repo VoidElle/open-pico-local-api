@@ -989,7 +989,7 @@ Runs the full unit test suite with verbose output.
 
 ## 🧪 Testing
 
-The library ships with a full unit test suite (136 tests) covering all modules.
+The library ships with a full unit test suite covering all modules.
 
 ### Run locally
 
@@ -1013,14 +1013,14 @@ Tests run automatically on every push and pull request via GitHub Actions, acros
 |--------|------:|
 | `exceptions/` | 10 |
 | `enums/` | 8 |
-| `models/` | 43 |
-| `pico_client.py` | 21 |
+| `models/` | 53 |
+| `pico_client.py` | 23 |
 | `shared_transport_manager.py` | 20 |
 | `pico_auto_discovery.py` | 12 |
 | `utils/auto_reconnect.py` | 6 |
 | `cloud/` | 9 |
 | `examples/cloud/` | 7 |
-| **Total** | **136** |
+| **Total** | **148** |
 
 ---
 
