@@ -63,7 +63,7 @@ Add to your integration's `manifest.json` and Home Assistant will install the li
 
 ```json
 "requirements": [
-  "open-pico-local-api==2.12.3"
+  "open-pico-local-api==2.13.0"
 ]
 ```
 
