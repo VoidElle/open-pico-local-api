@@ -17,13 +17,13 @@ UDP/ACK/idp/timeout transport: see [01-transport.md](01-transport.md) (not repea
 5. [`pico_ap` and `ap_m` semantics](#5-pico_ap-and-ap_m-semantics)
 6. [Token / cloud user, PICOServer, local vs cloud](#6-token--cloud-user-picoserver-local-vs-cloud)
 7. [Persisted state (SharedPreferences)](#7-persisted-state-sharedpreferences)
-8. [Error handling, anomalies, open questions](#8-error-handling-anomalies-open-questions)
+8. [Error handling and anomalies](#8-error-handling-and-anomalies)
 
 ---
 
 ## 1. Activity map and setup modes
 
-Entry: `Activity/TS/SelectTypeDevActivity.java:50-85` opens `ChooseTypePICOActivity` (provisioning) or `IstrBootloaderActivity*` (firmware, see 04; the choice depends on a flag, (inferred)); the other families have analogous activities, out of scope.
+Entry: `Activity/TS/SelectTypeDevActivity.java` opens `ChooseTypePICOActivity` (provisioning) or `IstrBootloaderActivity*` (firmware, see 04). The choice is the Intent extra `TS_TIPO_OP` (`Constants.TS_TIPO_OP`, read at `:43`, default `-1`): `btnPico` (`:65-71`) goes to provisioning when `TS_TIPO_OP == 0`, otherwise to `IstrBootloaderActivityPICO`. `TS_TIPO_OP=0` is set by the device-list "add" button (`TSDeviceListActivity.java:103-104`); `=1` by the firmware-download bootloader step (`ThreadDowloadFirmWare.java:366-367`). The other families use the same `TS_TIPO_OP==0` test and are out of scope.
 
 `ChooseTypePICOActivity.btnProc` (`Activity/PICO/Config/ChooseTypePICOActivity.java:41-64`) writes the extra `Constants.INTENT_SETUPMODE` ("setupmode", `Utils/Constants.java:92`) with modes 1-4 (mode 5 is out of scope; texts: `resources/res/values/strings.xml:148-159`):
 
@@ -161,7 +161,7 @@ if (jSONObject.getString("fw_ver").length() > 0 && CheckLedPICOActivity.this.mod
 ```json
 {"cmd":"check_led","frm":"app","idp":N,"led_color":2}
 ```
-`Commands/CmdPICO.java:361-371` (`led_color` fixed to 2 by the constructor; no other setter in the code; color semantics (inferred): makes the LED blink to identify the device).
+`Commands/CmdPICO.java:361-371` (`led_color` fixed to 2 by the constructor; no other setter in the code). Firmware-side (`check_led` handler): `led_color` is a **solid-color palette index 0–13** (not a blink code); the value is range-checked (`res:7` if >13), mapped through an RGB table, and the command only runs while the device is in the config/LED state (else `res:5`). Blink/breathing is a separate mechanism, not selected by `led_color`. Palette (R G B hex): 0 = off, 1 = 00500A, **2 = 007D00 green (the value the app sends)**, 3 = 320032, 4 = 505000, 5 = 286432, 6 = 7D3C00, 7 = 3C283C, 8 = 003C7D, 9 = 00007D, 10 = 5000FA, 11 = 14C814, 12 = 286432, 13 = 280000.
 
  `sendCMD(cmd, 5000, 1500)`; `res==1` -> `askLed()` Yes/No dialog (`:240-248`). Yes -> `btnProc()` (SetNameAndPin with `setupmode`); No -> (inferred from the argument order of `createYesNoPopUp`) `spegniCOnf()` + reconnect:
 1. `pico_ap` with `ap_m=5` (see 5), `sendCMD(.,5000,5000)` (`:250-264`),
@@ -302,7 +302,18 @@ for (int i3 = 0; i3 < 5; i3++) {
 - `wifi_sec/ssid/mac` come from the `WiFi` object chosen in ChooseWifi; `wifi_pwd` from the popup (null -> field omitted by Gson, (inferred) for open networks).
 - `api_token`/`api_user`: see section 6.
 - Attempts: up to 5 cycles of `startListening(true)` + `sendCMD(cmd, 15000, 15000)` with `sleep(500)` between cycles (`:147-160`); each `sendCMD` in turn has its 3 internal attempts (see 01). `null` or `res!=1` or missing `ser` -> `error()`. `ser` saved in `serialToCheck`.
-- `CheckInfoPICO(100, 300000)` (`:230-345`): loops while `!okconf && elapsed<j && !blockCheckPico`; each iteration calls `connectToWifi(run, false, true)` (reconnects/binds if needed) and `pico_info` with `pin`, `sendCMD(.,10000,10000)`, then `sleep(5000)`. Parsing: `res==1`; `pico_st` (`Constants.PICO_JSON.PICO_ST`, `Constants.java:344`) `== 100` -> ok; otherwise stores `wifi_sta`, `mqtt_sta`. (inferred) `pico_st` = configuration state machine state; 100 = "online configured"; other values cannot be decoded by the client.
+- `CheckInfoPICO(100, 300000)` (`:230-345`): loops while `!okconf && elapsed<j && !blockCheckPico`; each iteration calls `connectToWifi(run, false, true)` (reconnects/binds if needed) and `pico_info` with `pin`, `sendCMD(.,10000,10000)`, then `sleep(5000)`. Parsing: `res==1`; `pico_st` (`Constants.PICO_JSON.PICO_ST`, `Constants.java:344`) `== 100` -> ok; otherwise stores `wifi_sta`, `mqtt_sta`. Firmware-side, `pico_st` is the internal `StatoNetPico` network-state code (two-phase, role-tagged):
+
+| value | meaning |
+|---|---|
+| 0 | Wi-Fi stopped / network down |
+| 90 | provisioning (AP config mode) |
+| 91 | STA applying config / connecting |
+| 100 | online + configured, **master** (roles 1 and 2) — the app's "online configured" |
+| 101 | online + configured, slave (role 3) |
+| 115 / 105 / 125 | configured but link not yet up — role master(1) / role 2 / slave(3) |
+
+Role comes from `config_mod` (1 = master, 3 = slave; 2 = a second master-side role with no dedicated label). At boot the configured-but-offline code is set per role (1→115, 2→105, 3→125); on connect it becomes 100 (master) or 101 (slave).
 
 `Activity/PICO/Config/ConfigPICOActivity.java:242-283` (`pico_info` polling):
 ```java
@@ -403,6 +414,10 @@ All responses have `res` (1 = OK) except `scan_wifi` (not checked). `res==99` = 
 
 Timeouts `(t_resp, t_ack)` = arguments 2 and 3 of `UDPSocket.sendCMD` (`Commands/UDPSocket.java:212-310`): `t_ack` ACK wait per attempt; `t_resp` response wait after the ACK; 3 internal attempts. Values in provisioning: `pico_info` (10000,10000), `check_led` (5000,1500), `scan_wifi` (10000,1500), `config` online (15000,15000), `config` offline (15000,15000), `pico_ap`/`check_pin` default (5000,5000).
 
+**Firmware-confirmed field behaviour (device-side):**
+- **PIN enforcement varies by command.** `upd_pico` and `check_pin` `strncmp` the request `pin` against the stored PIN and return `res:2` on mismatch. `config` instead *adopts* the PIN: it copies the request's `pin` into the stored-PIN buffer without checking the previous value, so in the `Pico_config` state the incoming `pin` is not validated — it becomes the device PIN. `scan_wifi` and `pico_ap` never read `pin` at all, so the app's `pin="-1"` on `pico_ap` is simply ignored.
+- **`wifi_sec` is stored but unused for the join.** `config` saves it, but the STA-join routine leaves `wifi_config.threshold.authmode` at `WIFI_AUTH_OPEN` and never reads `wifi_sec`, so ESP-IDF auto-negotiates whatever the router advertises (WPA/WPA2/WPA3). `wifi_sec` has no functional effect on connectivity (the app uses it only to decide whether to prompt for a password).
+
 ---
 
 ## 5. `pico_ap` and `ap_m` semantics
@@ -437,15 +452,37 @@ public boolean setPicoWiFiMode(int i) {
 }
 ```
 
-`ap_m` values seen in the code (semantics **(inferred)** from context, the device does not reply with a description):
+### 5.1 App-side usage
 
-| ap_m | Where | When | Interpretation |
+`ap_m` values the app actually sends. The "where/when" columns are read from the decompiled app; the resulting Wi-Fi mode is now confirmed firmware-side (see 5.2), which supersedes the earlier context-only guesses:
+
+| ap_m | Where | When | Resulting mode (firmware, see 5.2) |
 |---|---|---|---|
-| 1 | Config mode 3 (`:205`) | after successful offline `config` | stays in operational AP `Pico_<SER>` (local mode) |
-| 2 | Config mode 1 (`:292`) | after `pico_st==100` | shuts down/leaves the AP, switches to station only + cloud |
-| 5 | CheckLed "No" (`CheckLedPICOActivity.java:258`); PICO bootloader after `ota_end` (`PicoBootloaderActivity.java:341`) | cancel config / restart | exits config mode / reboot of the config AP |
+| 1 | Config mode 3 (`:205`) | after successful offline `config` | AP-only — device reachable only via its own `Pico_<SER>` AP |
+| 2 | Config mode 1 (`:292`) | after `pico_st==100` | **AP+STA** — joins the home router but keeps its own AP up (this is why an online/master PICO keeps broadcasting `Pico_<SERIAL>`) |
+| 5 | CheckLed "No" (`CheckLedPICOActivity.java:258`); PICO bootloader after `ota_end` (`PicoBootloaderActivity.java:341`) | cancel config / restart | no Wi-Fi-mode change (internal trigger; used to exit config / reboot) |
 
-The `res==1` response is read in `setPicoWiFiMode` but never used by callers.
+The `res==1` response is read in `setPicoWiFiMode` but never used by callers. Note the app never sends `ap_m=4`, the STA-only / SoftAP-off value (see 5.2).
+
+### 5.2 Firmware-side semantics (verified)
+
+Source: static analysis of the PICO ESP32 application image (project `pico_2023`, internal fw `V_Ver-1.0.11_RC06`, file label `appv1.0.12`), a plaintext ESP-IDF 5.4 build. The values below are decoded from the firmware control flow, not inferred from the app.
+
+`pico_ap` does not set the Wi-Fi mode directly. The handler writes a single command char to a runtime status byte; a translator maps that char to a sub-state; a net state machine then calls `esp_wifi_set_mode()`. Each transition is gated by `esp_wifi_stop()` returning OK, so there is a brief Wi-Fi stop / re-join at the switch. Full mapping:
+
+| ap_m | cmd char | `esp_wifi_set_mode` | Result |
+|---|---|---|---|
+| 1 | `'s'` | 2 | AP-only (no station) |
+| 2 | `'i'` | 3 | AP+STA |
+| 3 | `'Z'` | 3 | AP+STA (configure) |
+| 4 | `'}'` | **1** | **STA-only — SoftAP OFF, stays joined to the home network** |
+| 6 | `'P'` | 3 | AP+STA (configure, serial) |
+| 5 | — | — | no Wi-Fi change (internal notify/trigger) |
+| 7 | — | — | **factory reset** (`RicaricaAllDefault` + reboot) — destructive, do not send |
+
+`ap_m=4` is the only value that reaches `esp_wifi_set_mode(1)`: `'}'` is the unique char that seeds the STA-only sub-state, and no other value reaches that chain.
+
+**Persistence.** `ap_m` changes only the runtime Wi-Fi mode; the handler makes no NVS write. At boot the mode is re-derived from the persisted `config_mod` (master/slave role), whose normal master value runs AP+STA. There is no persisted "SoftAP off" flag in this firmware, so `ap_m=4` reverts to AP+STA on the next reboot/reconnect and must be re-sent (e.g. on every boot) to keep the AP off. `config_mod` itself is a role selector, not an AP toggle: the "slave" role is STA-only but joins a master PICO's AP, not the home router.
 
 ---
 
@@ -484,21 +521,37 @@ Boundary: all local provisioning is UDP over the device AP; the cloud is involve
 
 ## 7. Persisted state (SharedPreferences)
 
-Prefs file `PREFS_TS` (`R.string.PrefsName`, `strings.xml:44`) via `Utils/SavePreferences`:
+Prefs file `PREFS_TS` (`R.string.PrefsName`, `strings.xml:44`) via `Utils/SavePreferences`. Keys: `PREF_PICO_DEVS="PICODevs"` (`Constants.java:217`), `PREF_DEVS_TS="DevsTS"` (`Constants.java:213`).
 
 | Key | Content | Written by |
 |---|---|---|
-| `PICODevs` (`PREF_PICO_DEVS`) | JSON array of `Pico` `{Name, Serial, Pin, offline, LastAddTimezone (if arg true), ...}`, deduplicated by `Serial`, sorted by name | `Pico.savePicoInPref` (`Model/Pico.java:573-609`) |
-| plant device list (via `Plant.addDeviceToPlantPref`) | `Device{LVDV_Type, Serial, Name}` under `TSDeviceListActivity.idSelected` | `addDevToPlant` (`ConfigPICOActivity.java:~430`, `SetNameAndPinPICOActivity.java:132`) |
+| `PICODevs` | Gson JSON **array of `Pico`**, deduplicated by `Serial`, sorted by `Name` | `Pico.savePicoInPref` (`Model/Pico.java:573-609`) |
+| `DevsTS` | Gson JSON **map `{plantId: [Device, ...]}`** (one device list per plant) | `Plant.addDeviceToPlantPref` (`Model/Plant.java:81-98`) |
 | `cont_token`, `TOKENVALUE` | counter and encrypted token | `Functions.calcNewToken` |
 | `username`, `userid`, `token`/`TOKEN_DATE` | credentials/session | login (`ThreadWebService.savepref`) |
+
+**`PICODevs` — `Pico` records.** No `@SerializedName`, so JSON keys = Java field names. Every write goes through `savePicoInPref` (`:573-609`), which builds a **fresh `Pico`** and sets only `Name`, `Serial`, `isOffline`, `Pin`, and (when the timezone arg is true) `LastAddTimezone`. The `IP` arg is passed in but never stored, and all runtime-only fields (speeds, errors, slaves, `Fw_ver`, `timezone`, …) are discarded on save. Gson still writes every primitive, so a newly added PICO serializes as:
+```json
+{"Id":0,"Name":"Soggiorno","Pin":"1234","Serial":"PICOABCDEF","isOffline":false,
+ "has_slave":0,"humvel":0,"led":0,"m_crono":0,"night":false,"spd_rich":0,
+ "speed_raw":0,"tw_active":0,"ventvel":0,"vr":0,
+ "LastAddTimezone":"2026-12-29T20:52:03.123Z"}
+```
+Caveat: the persisted offline key is **`isOffline`** (bool), not `offline`; the separate `IsOff` field is null and omitted. Dedup drops any existing entry with the same `Serial`, then the array is sorted by `Name` ascending; read-back (`getPICOFromPref`, `:509-529`) returns the first entry matching the serial.
+
+**`DevsTS` — plant device lists.** A Gson `HashMap<Long, List<Device>>` keyed by plant id (`LVPL_Id`); `Plant` objects themselves (`Model/Plant.java:14-19`) are in-memory only, only their device lists are persisted. `Device` keys = field names (no `@SerializedName`, `Model/Device.java:15-26`): `DevId`(long), `FWVer`(String), `IsOff`(bool), `LVDV_Id`(long), `LVDV_Type`(int), `LastAddTimezone`/`LastConfigUpd`/`LastSyncUpd`(String), `NUM_ERROR`(int), `Name`(String, uppercased), `OperatingMode`(long), `Serial`(String). Device identity is `(LVDV_Type, Serial)`; for a PICO `LVDV_Type == 1` (`DEVICE_TYPE_PICO`, `Constants.java:49`). Example:
+```json
+{"42":[{"DevId":0,"FWVer":"1.0.7","IsOff":false,"LVDV_Id":0,"LVDV_Type":1,
+        "Name":"SOGGIORNO","NUM_ERROR":0,"OperatingMode":0,"Serial":"PICOABCDEF"}]}
+```
+(the `42` key is `LVPL_Id`; Gson serializes `Long` map keys as JSON strings.)
 
 The PIN is saved in clear text in the `Pico` record (`Pin`). The home Wi-Fi password is not saved by the app.
 
 ---
 
 
-## 8. Error handling, anomalies, open questions
+## 8. Error handling and anomalies
 
 Errors:
 - `error()` (all Config): toast `c5_lblConfigKo` ("retry from the start"), red label, "Fine" re-enabled. No rollback on the device: a `config` already accepted is not undone.
@@ -510,12 +563,3 @@ Anomalies read:
 1. In mode 2 the saved name is `txtNome2` (empty).
 2. `calcNewToken` increments a counter on every use (also the `AddUserToDevice` and `check*` polling): client-side "rotating" token (server-side role not determinable).
 3. Hard-coded `FIX_TOKEN` as fallback.
-
-Open questions:
-- Real semantics of `ap_m` (1/2/5) and of `pico_st` (beyond 100/101): needs a network capture or firmware.
-- `led_color` (fixed 2): other values accepted by the firmware?
-- Is PIN `-1` accepted by the device on `pico_ap` after config? (`res` never checked).
-- Does the device in `Pico_config` mode ignore the `pin` of the `scan_wifi`/`config` request or adopt it as the initial PIN (`config` sets the PIN: (inferred) yes)?
-- Exact content of the `Pico` JSON and of the `Plant`/`Device` prefs (`Model/Pico.java`, `Model/Plant.java`) not mapped here.
-- Flag deciding in `SelectTypeDevActivity` between provisioning and bootloader (lines 45-85) not read in full.
-- Effect of `wifi_sec` other than 0/1 (WPA3?): the UI asks for a password only if `sec==1`.
