@@ -533,6 +533,35 @@ if status.device_info.needs_clean_filters_maintenance:
 
 Reads the current `man` array first, then sends `man_reset` with only index 0 (filter) set, and only if that flag is active. Raises `PicoDeviceError` if the device reports no maintenance data.
 
+### SoftAP (Wi-Fi Access Point)
+
+A Pico on the home network keeps broadcasting its own `Pico_<serial>` Wi-Fi network. `set_soft_ap(False)` turns it off and leaves the device on the home network.
+```python
+# Turn the access point off
+await device.set_soft_ap(False)
+
+# Turn it back on
+await device.set_soft_ap(True)
+
+# Read the current state: True = on, False = off
+is_on = await device.get_soft_ap()
+```
+
+**Parameters:**
+- `enable` (bool): True to turn the access point on, False to turn it off
+- `retry` (bool): Enable retry logic
+- `force` (bool): Skip the home network check
+
+- **Not persistent:** the access point comes back when the device reboots. Send the command again after a reboot.
+- The device restarts its Wi-Fi to apply the change, so its reply can get lost. After a `PicoTimeoutError`, call `get_soft_ap()` to check the result.
+- `get_soft_ap()` sends `pico_info` (without the PIN) and reads its `ap_m` field. It raises `PicoDeviceError` if the value is missing or unknown.
+- Turning it off raises `NotSupportedError` if the device is not set up on a home network (`config_mod` other than `2`).
+- Local only: both methods raise `NotSupportedError` on `PicoCloudClient`.
+
+> ⚠️ **Note:** The command values come from static analysis of firmware 1.0.12 (see [provisioning, section 5.2](docs/app/local-flows/03-provisioning.md#52-firmware-side-semantics-verified)). Try it on one device first. Slave units join the access point of their master: do not turn it off on a master that has slaves.
+
+> 🔥 **WARNING:** Using `force=True` on a device that is reachable only through its access point cuts you off until you power-cycle it.
+
 ### Serial Number
 
 `stato_sync` does not carry the serial number. `get_serial()` sends `pico_info` (without the PIN, like the official app) and returns its `ser` field, upper-cased.
@@ -751,7 +780,7 @@ The library provides custom exceptions for different scenarios:
 |-----------|-------------|
 | `PicoConnectionError` | Connection establishment or communication failures |
 | `PicoTimeoutError` | Operation exceeded timeout duration |
-| `NotSupportedError` | Feature not supported in current operating mode |
+| `NotSupportedError` | Feature not supported in current operating mode, device setup or client |
 | `PicoPinError` | The device refused a command because the PIN is wrong or missing. Subclass of `PicoDeviceError` |
 | `PicoDeviceError` | General device-related errors (base class). Also raised when the device refuses a command for another reason |
 | `PicoAuthError` | Cloud only: login rejected or token refused. Subclass of `PicoDeviceError`, import from `open_pico_local_api.cloud` |
@@ -826,6 +855,7 @@ pico.use_device("SER456", "5678")     # point the same session at another device
 Differences vs local:
 - Commands return only a cloud ack; the device applies them asynchronously. Poll `get_status()` to see the result.
 - `bruteforce_idp` raises `NotSupportedError` (no IDP negotiation).
+- `set_soft_ap` and `get_soft_ap` raise `NotSupportedError` (local connection only).
 - `get_serial()` returns the configured `serial` without any request.
 - The session lasts about 1 h; the client logs in again after 55 min or on HTTP 401.
 - Rejected credentials raise `PicoAuthError`.
@@ -896,6 +926,7 @@ open-pico-local-api/
 │   │   ├── monitoring.py              # Continuous polling with alerts
 │   │   ├── capture_air_arrays.py      # Logs par_amb / par_ext packets to JSONL
 │   │   ├── maintenance.py             # Check and reset filter maintenance flag
+│   │   ├── soft_ap.py                 # Turn the Wi-Fi access point off or on
 │   │   └── idp_diagnostic.py          # IDP bruteforce diagnostic
 │   └── cloud/                         # Cloud examples (PicoCloudClient)
 │       ├── _common.py                 # Shared helpers
@@ -1014,13 +1045,13 @@ Tests run automatically on every push and pull request via GitHub Actions, acros
 | `exceptions/` | 10 |
 | `enums/` | 8 |
 | `models/` | 53 |
-| `pico_client.py` | 23 |
+| `pico_client.py` | 34 |
 | `shared_transport_manager.py` | 20 |
 | `pico_auto_discovery.py` | 12 |
 | `utils/auto_reconnect.py` | 6 |
-| `cloud/` | 9 |
+| `cloud/` | 10 |
 | `examples/cloud/` | 7 |
-| **Total** | **148** |
+| **Total** | **160** |
 
 ---
 

@@ -159,7 +159,7 @@ Confirmed in the field: the PICO always replies to UDP 40069, whatever the sourc
   - `get_fasce`/`set_fasce` (D0..D6, 4 slots `[start_min,end_min,mod,speed,hum]`, empty slot `[-1,-1,0,0,0]`)
   - `upd_pico` with `m_crono` 1/2
 - **Info:** `pico_info` without pin; `ser` never parsed (`device_info_model.py`).
-- **Provisioning:** `check_led`, `scan_wifi`, `config`, `pico_ap` (`pin:"-1"`, `ap_m`).
+- **Provisioning:** `check_led`, `scan_wifi`, `config`, `pico_ap` (`pin:"-1"`, `ap_m`; `ap_m` 2 and 4 now implemented as `PicoClient.set_soft_ap()`, read back from `pico_info` by `get_soft_ap()`).
 - **OTA:** `ota_start{sha256,size}` → TCP `192.168.4.1:40060` in 1300 B chunks with a 20 ms pause → `ota_end` → `pico_ap{ap_m:5}`.
 - **PIN:** always serialised; no support for `None` (omitted) and no validation (the app requires 4 characters that parse as an int).
 - **Versions:** no numeric comparison helper (the app uses a 1.0.3 threshold).

@@ -184,6 +184,12 @@ class PicoCloudClient(PicoClient):
     async def reset_idp(self) -> None:
         self._cloud_idp = 0
 
+    async def get_soft_ap(self, *args, **kwargs):
+        raise NotSupportedError("The SoftAP state can only be read over the local connection")
+
+    async def set_soft_ap(self, *args, **kwargs):
+        raise NotSupportedError("The SoftAP can only be changed over the local connection")
+
     async def bruteforce_idp(self, *args, **kwargs):
         raise NotSupportedError("IDP is not negotiated with the device in cloud mode")
 

@@ -101,6 +101,23 @@ python3 examples/local/maintenance.py --ip 192.168.1.100 --pin 1234 --force
 
 ---
 
+### [`soft_ap.py`](local/soft_ap.py)
+
+Turns off the device's own Wi-Fi access point while keeping it on the home network, then reads the access point state back.
+The access point comes back when the device reboots: run the script again after a reboot. Try it on one device first.
+
+```bash
+python3 examples/local/soft_ap.py --ip 192.168.1.100 --pin 1234
+
+# Turn the access point back on
+python3 examples/local/soft_ap.py --ip 192.168.1.100 --pin 1234 --on
+
+# Only print whether the access point is on
+python3 examples/local/soft_ap.py --ip 192.168.1.100 --pin 1234 --status
+```
+
+---
+
 ### [`idp_diagnostic.py`](local/idp_diagnostic.py)
 
 Diagnoses a device that stopped responding by brute-forcing its IDP. The normal retry logic only
@@ -129,6 +146,8 @@ python3 examples/local/idp_diagnostic.py --ip 192.168.1.100 --pin 1234 --start 1
 | `--interval` | `monitoring`, `adaptive_climate` | Polling/re-evaluation interval in seconds |
 | `--loop` | `adaptive_climate` | Keep running instead of running once |
 | `--force` | `maintenance` | Reset maintenance flag regardless of its state |
+| `--on` | `soft_ap` | Turn the access point back on instead of off |
+| `--status` | `soft_ap` | Only print the access point state |
 | `--start` / `--end` | `idp_diagnostic` | IDP range to sweep |
 | `--all` | `idp_diagnostic` | Probe the whole range instead of stopping at first hit |
 

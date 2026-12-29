@@ -482,6 +482,8 @@ Source: static analysis of the PICO ESP32 application image (project `pico_2023`
 
 `ap_m=4` is the only value that reaches `esp_wifi_set_mode(1)`: `'}'` is the unique char that seeds the STA-only sub-state, and no other value reaches that chain.
 
+**Read-back.** `pico_info` returns the current value in its `ap_m` field: observed on hardware as `2` with the SoftAP on and `4` after `ap_m=4` (with `pico_st` 130 and `wifi_sta` 14). `stato_sync` does not carry it.
+
 **Persistence.** `ap_m` changes only the runtime Wi-Fi mode; the handler makes no NVS write. At boot the mode is re-derived from the persisted `config_mod` (master/slave role), whose normal master value runs AP+STA. There is no persisted "SoftAP off" flag in this firmware, so `ap_m=4` reverts to AP+STA on the next reboot/reconnect and must be re-sent (e.g. on every boot) to keep the AP off. `config_mod` itself is a role selector, not an AP toggle: the "slave" role is STA-only but joins a master PICO's AP, not the home router.
 
 ---

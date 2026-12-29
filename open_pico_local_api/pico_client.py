@@ -18,7 +18,10 @@ from open_pico_local_api.exceptions.pico_timeout_error import PicoTimeoutError
 from open_pico_local_api.models.command_response_model import CommandResponseModel
 from open_pico_local_api.models.pico_device_model import PicoDeviceModel
 from open_pico_local_api.shared_transport_manager import SharedTransportManager
-from open_pico_local_api.utils.constants import HUMIDITY_SELECTOR_PRESET_MODES, MODULAR_FAN_SPEED_PRESET_MODES
+from open_pico_local_api.utils.constants import (
+    AP_MODE_AP_STA, AP_MODE_STA_ONLY, AP_MODES_WITH_SOFT_AP, CONFIG_MODE_ONLINE,
+    HUMIDITY_SELECTOR_PRESET_MODES, MODULAR_FAN_SPEED_PRESET_MODES,
+)
 
 _LOGGER = logging.getLogger(__name__)
 __version__ = "2.13.0"
@@ -175,18 +178,25 @@ class PicoClient:
 
     async def get_serial(self, retry: bool = True) -> str:
         """Get the device serial number (`ser` of `pico_info`; `stato_sync` does not carry it)."""
-        if not self._connected:
-            raise PicoConnectionError("Not connected to device")
-
-        # Same shape as the app (CheckLedPICOActivity): pico_info is sent without a PIN.
-        response = await self._execute_command_with_retry({"cmd": "pico_info", "frm": "app"}, retry)
-        if not response:
-            raise PicoTimeoutError("Failed to get device info")
-
+        response = await self._get_pico_info(retry)
         serial = response.get("ser")
         if not serial:
             raise PicoDeviceError(f"pico_info reply has no serial: {response}")
         return str(serial).upper()
+
+    async def get_soft_ap(self, retry: bool = True) -> bool:
+        """
+        Tell whether the device's own Wi-Fi access point (SoftAP) is on.
+
+        Reads `ap_m` of `pico_info` (`stato_sync` does not carry it). Raises
+        PicoDeviceError when `ap_m` is missing or is not a known Wi-Fi mode.
+        """
+        ap_m = (await self._get_pico_info(retry)).get("ap_m")
+        if ap_m == AP_MODE_STA_ONLY:
+            return False
+        if ap_m in AP_MODES_WITH_SOFT_AP:
+            return True
+        raise PicoDeviceError(f"Unknown SoftAP state: ap_m={ap_m}")
 
     async def check_pin(self, retry: bool = True) -> bool:
         """
@@ -370,6 +380,47 @@ class PicoClient:
 
         result = await self._execute_command_with_retry(cmd, retry)
         return self._command_result(result)
+
+    async def set_soft_ap(self, enable: bool, retry: bool = True, force=False) -> CommandResponseModel:
+        """
+        Turn the device's own Wi-Fi access point (SoftAP) on or off.
+
+        Off keeps the device joined to the home network. The setting is not
+        persistent: the SoftAP comes back when the device reboots, so send the
+        command again after a reboot.
+
+        The device restarts its Wi-Fi to apply the change, so its reply can get
+        lost: PicoTimeoutError does not prove that the command was not applied.
+        Use get_soft_ap() to check.
+
+        Turning it off raises NotSupportedError on a device that is not set up
+        on a home network (config_mod other than 2), because its SoftAP can be
+        the only way to reach it. force skips this check.
+        """
+        if not self._connected:
+            raise PicoConnectionError("Not connected to device")
+
+        if not enable and not force:
+            config_mode = (await self.get_status(retry=retry)).device_info.config_mode
+            if config_mode != CONFIG_MODE_ONLINE:
+                raise NotSupportedError(
+                    f"SoftAP not turned off: the device is not set up on a home network (config_mod={config_mode})")
+
+        # Never send any other ap_m from here: 7 is a factory reset.
+        cmd = {
+            "ap_m": AP_MODE_AP_STA if enable else AP_MODE_STA_ONLY,
+            "cmd": "pico_ap",
+            "frm": "app",
+            "pin": "-1"  # same as the app: the device does not check the PIN of pico_ap
+        }
+
+        result = await self._execute_command_with_retry(cmd, retry)
+        if result is None:
+            raise PicoTimeoutError("Command timed out")
+        # Not _command_result: with no PIN check, res 2 or 7 is not a PIN problem here.
+        if result.get("res") != 1:
+            raise PicoDeviceError(f"Command refused by the device: res={result.get('res')}")
+        return CommandResponseModel.from_dict(result)
 
     # ----------------------------
     # DIAGNOSTICS
@@ -626,6 +677,17 @@ class PicoClient:
                 continue
 
         return None
+
+    async def _get_pico_info(self, retry: bool) -> Dict[str, Any]:
+        """Send pico_info and return the raw reply."""
+        if not self._connected:
+            raise PicoConnectionError("Not connected to device")
+
+        # Same shape as the app (CheckLedPICOActivity): pico_info is sent without a PIN.
+        response = await self._execute_command_with_retry({"cmd": "pico_info", "frm": "app"}, retry)
+        if not response:
+            raise PicoTimeoutError("Failed to get device info")
+        return response
 
     def _command_result(self, result: Optional[Dict[str, Any]]) -> CommandResponseModel:
         """

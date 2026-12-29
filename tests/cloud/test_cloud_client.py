@@ -7,7 +7,9 @@ from aiohttp.test_utils import TestServer
 
 from open_pico_local_api.cloud import PicoCloudClient, PicoAuthError
 from open_pico_local_api.cloud.crypto import PicoCipher
-from open_pico_local_api import CommandResponseModel, DeviceModeEnum, PicoDeviceError, PicoPinError
+from open_pico_local_api import (
+    CommandResponseModel, DeviceModeEnum, NotSupportedError, PicoDeviceError, PicoPinError,
+)
 
 ANDROID_ID = "0123456789abcdef"
 # Real GetPICOState shape: flat backend ("db") fields + `lastpk` = last device packet as a JSON string.
@@ -106,6 +108,14 @@ class CloudClientTest(unittest.IsolatedAsyncioTestCase):
     async def test_get_serial_needs_no_request(self):
         async with self.client() as c:
             self.assertEqual(await c.get_serial(), "SER1")
+        self.assertEqual(self.sent, [])
+
+    async def test_soft_ap_is_local_only(self):
+        async with self.client() as c:
+            with self.assertRaises(NotSupportedError):
+                await c.get_soft_ap()
+            with self.assertRaises(NotSupportedError):
+                await c.set_soft_ap(False)
         self.assertEqual(self.sent, [])
 
     async def test_bad_password(self):
